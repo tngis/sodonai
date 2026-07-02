@@ -16,7 +16,10 @@ jobs:
       - name: Trigger stale-generation sweep
         # -f fails the step on any non-2xx HTTP status; -sS keeps output quiet
         # but still surfaces errors. authorized() accepts the Bearer header.
+        # --retry-all-errors covers transient TLS drops (curl exit 35), which
+        # plain --retry does not consider retryable.
         run: |
           curl -fsS -X POST \
+            --retry 5 --retry-all-errors --retry-delay 5 --max-time 60 \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
             https://sodonai.vercel.app/api/cron/fail-stale-generations
