@@ -183,6 +183,26 @@ Keep each person's head naturally scaled to their own neck, shoulders, and torso
 Photograph the sofa straight on with a level camera. Include the seated people's laps and leave space above their heads. Set the portrait in a modern apartment with soft daylight through curtains. Let the room feel warm through its furnishings while keeping the light on skin neutral.
 ```
 
+#### 3 хүн — 2 суусан, 1 тэдний дунд ард зогссон
+```
+Create one photorealistic family portrait using all three reference people exactly once. Left and right are from the viewer's perspective.
+
+Front row — seated side by side on the same sofa, from left to right:
+- Left seat: Image 1.
+- Right seat: Image 2.
+
+Back row — standing behind the sofa:
+- Back center: Image 3.
+
+Both are seated on the same cushion line. Image 3 stands behind and between Image 1 and Image 2, with their face visible above the gap between their heads.
+
+Use each person's own reference for facial structure, apparent age, hairstyle, and complexion. Preserve individual skin tones and natural skin texture. Light everyone from the same window, but do not give everyone the same skin tone; they should simply look like they were photographed together under the same light.
+
+Keep each person's head naturally scaled to their own neck, shoulders, and torso. Do not independently enlarge faces to fill the frame or make every head the same size. Keep the seated and standing rows close enough to look like one group.
+
+Photograph the sofa straight on with a level camera. Include the seated people's laps and leave space above the standing person's head. Set the portrait in a modern apartment with soft daylight through curtains. Let the room feel warm through its furnishings while keeping the light on skin neutral.
+```
+
 #### 4 хүн — 3 суусан, 1 ард зогссон
 ```
 Create one photorealistic family portrait using all four reference people exactly once. Left and right are from the viewer's perspective.
@@ -214,10 +234,10 @@ Front row — seated side by side on the same sofa, from left to right:
 - Right seat: Image 3.
 
 Back row — standing behind the sofa:
-- Back left: Image 4.
-- Back right: Image 5.
+- Back, between the left and middle seats: Image 4.
+- Back, between the middle and right seats: Image 5.
 
-Image 2 sits directly between Image 1 and Image 3. All three are seated on the same cushion line.
+Image 2 sits directly between Image 1 and Image 3. All three are seated on the same cushion line. Image 4 stands behind and between Image 1 and Image 2, with their face visible above the gap between their heads. Image 5 stands behind and between Image 2 and Image 3, with their face visible above the gap between their heads.
 
 Use each person's own reference for facial structure, apparent age, hairstyle, and complexion. Preserve individual skin tones and natural skin texture. Light everyone from the same window, but do not give everyone the same skin tone; they should simply look like they were photographed together under the same light.
 

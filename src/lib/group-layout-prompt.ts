@@ -65,6 +65,36 @@ function listJoin(items: string[]): string {
   return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
 }
 
+/** "left", "middle", "center-left" — a seat's name inside a sentence. */
+const seatWord = (side: Side) => (side === "center" ? "middle" : side);
+
+// Where a standing person is, relative to the seated row (sorted by x).
+type BackSpot =
+  | { kind: "seat"; side: Side }
+  // Behind the gap between seated i and i+1; `center` = the row's middle gap.
+  | { kind: "gap"; i: number; center: boolean };
+
+// Within this middle share of the gap between two seated people, a standing
+// person is "between" them rather than behind one of them.
+const GAP_MIDDLE = 0.4;
+
+function backSpotFor(
+  x: number,
+  front: { x: number }[],
+  near: { i: number; d: number },
+): BackSpot {
+  const sides = rowSides(front);
+  const behind = (i: number): BackSpot => ({ kind: "seat", side: sides[i] });
+  if (near.d < COLUMN_TOLERANCE || front.length < 2) return behind(near.i);
+  const j = front.findIndex((f) => f.x > x); // first seated person to the right
+  if (j <= 0) return behind(near.i); // beyond either end of the row
+  const t = (x - front[j - 1].x) / (front[j].x - front[j - 1].x);
+  const edge = (1 - GAP_MIDDLE) / 2;
+  if (t < edge) return behind(j - 1);
+  if (t > 1 - edge) return behind(j);
+  return { kind: "gap", i: j - 1, center: 2 * (j - 1) + 2 === front.length };
+}
+
 // No scene info (migration 0030 not applied yet) → the original sofa + window text.
 const LEGACY_SCENE: GroupScene = { seat: "sofa", light: "window" };
 
@@ -161,24 +191,38 @@ function composePrompt(
     );
   }
 
-  // Back row: named after the seat each person stands behind (nearest seated
-  // person), so "back center" means behind the middle seat — exactly as placed,
-  // never re-spread to look symmetric. With nobody seated, name by row order.
+  // Back row: each standing person is either behind one seat (nearest seated
+  // person, "back left") or behind the gap between two neighbouring seats
+  // ("back center" between two seats) — exactly as placed, never re-spread to
+  // look symmetric. With nobody seated, name by row order.
   const nearestSeated = (p: Attached) =>
     front.reduce<{ i: number; d: number } | null>((best, f, i) => {
       const d = Math.abs(f.x - p.x);
       return !best || d < best.d ? { i, d } : best;
     }, null);
-  const backSides: Side[] = front.length
-    ? back.map((p) => frontSides[nearestSeated(p)!.i])
-    : back.length
-      ? rowSides(back)
-      : [];
+  let backSpots: BackSpot[] = front.length
+    ? back.map((p) => backSpotFor(p.x, front, nearestSeated(p)!))
+    : rowSides(back).map((side) => ({ kind: "seat", side }));
+  // Two people can't both stand "between" the same two seats — those fall
+  // back to the seat each one is nearest (left one left, right one right).
+  const gapCount = new Map<number, number>();
+  for (const s of backSpots) if (s.kind === "gap") gapCount.set(s.i, (gapCount.get(s.i) ?? 0) + 1);
+  backSpots = backSpots.map((s, k) =>
+    s.kind === "gap" && gapCount.get(s.i)! > 1
+      ? { kind: "seat", side: frontSides[nearestSeated(back[k])!.i] }
+      : s,
+  );
+  const spotLabel = (spot: BackSpot) =>
+    spot.kind === "seat"
+      ? capitalize(backName(spot.side))
+      : spot.center
+        ? "Back center"
+        : `Back, between the ${seatWord(frontSides[spot.i])} and ${seatWord(frontSides[spot.i + 1])} seats`;
   if (back.length) {
     paragraphs.push(
       [
         `Back row — standing behind the ${seat ?? "seated row"}:`,
-        ...back.map((p, i) => `- ${capitalize(backName(backSides[i]))}: ${img(p)}.`),
+        ...back.map((p, i) => `- ${spotLabel(backSpots[i])}: ${img(p)}.`),
       ].join("\n"),
     );
   }
@@ -199,7 +243,15 @@ function composePrompt(
         : `All ${NUMBER_WORDS[front.length]} are seated ${level}.`,
     );
   }
-  for (const p of back) {
+  back.forEach((p, k) => {
+    const spot = backSpots[k];
+    if (spot.kind === "gap") {
+      const [l, r] = [front[spot.i], front[spot.i + 1]];
+      relations.push(
+        `${img(p)} stands behind and between ${img(l)} and ${img(r)}, with their face visible above the gap between their heads.`,
+      );
+      return;
+    }
     const near = nearestSeated(p);
     if (near && near.d < COLUMN_TOLERANCE) {
       const f = front[near.i];
@@ -207,16 +259,34 @@ function composePrompt(
         `${img(p)} stands behind ${img(f)}, with their face visible above ${img(f)}'s head.`,
       );
     }
-  }
+  });
   if (front.length && back.length) {
-    const taken = new Set(backSides);
-    const empty = [...new Set(backSides.map((s) => MIRROR[s]))].filter(
-      (s) => !taken.has(s),
-    );
-    if (empty.length) {
-      const names = empty.map((s) => backName(s).toLowerCase().replace(/ /g, "-"));
+    // A spot is "empty" when its mirror image across the row's center has
+    // nobody: seats mirror by side name, gaps by gap index.
+    const key = (s: BackSpot) => (s.kind === "seat" ? `seat:${s.side}` : `gap:${s.i}`);
+    const taken = new Set(backSpots.map(key));
+    const empty = new Map<string, BackSpot>();
+    for (const s of backSpots) {
+      const m: BackSpot =
+        s.kind === "seat"
+          ? { kind: "seat", side: MIRROR[s.side] }
+          : { kind: "gap", i: front.length - 2 - s.i, center: s.center };
+      if (!taken.has(key(m))) empty.set(key(m), m);
+    }
+    if (empty.size) {
+      const spots = [...empty.values()];
+      const seatOnly = spots.every((s) => s.kind === "seat");
+      const what = seatOnly
+        ? `the ${listJoin(spots.map((s) => backName((s as { side: Side }).side).toLowerCase().replace(/ /g, "-")))} ${spots.length === 1 ? "position" : "positions"}`
+        : listJoin(
+            spots.map((s) =>
+              s.kind === "seat"
+                ? `the ${backName(s.side).toLowerCase().replace(/ /g, "-")} position`
+                : `the back spot between the ${seatWord(frontSides[s.i])} and ${seatWord(frontSides[s.i + 1])} seats`,
+            ),
+          );
       relations.push(
-        `Keep these positions even though the arrangement is asymmetric; leave the ${listJoin(names)} ${empty.length === 1 ? "position" : "positions"} empty.`,
+        `Keep these positions even though the arrangement is asymmetric; leave ${what} empty.`,
       );
     }
   }
