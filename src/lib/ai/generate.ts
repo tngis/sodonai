@@ -128,21 +128,28 @@ async function openaiImageAdapter(input: AIGenerateInput): Promise<AIGenerateOut
   //   • auto-orients from EXIF (so portrait photos aren't sent sideways)
   //   • flattens transparency onto white and forces sRGB (fixes "mode" errors)
   //   • caps the longest side so we never exceed the model's input limits
-  await Promise.all(
+  //
+  // Process in parallel, but APPEND in input order: prompts refer to inputs as
+  // "Image 1…N", so the i-th image[] part must be imageUrls[i]. (Appending inside
+  // each task attached them in completion order — big files landed last and
+  // people swapped places.) Promise.all keeps results in input order.
+  const pngs = await Promise.all(
     input.imageUrls.map(async (url, i) => {
       const r = await fetch(url);
       if (!r.ok) throw new Error(`Failed to fetch source image ${i}: ${r.status}`);
       const raw = Buffer.from(await r.arrayBuffer());
-      const png = await sharp(raw, { failOn: "none" })
+      return sharp(raw, { failOn: "none" })
         .rotate()
         .resize({ width: maxDim, height: maxDim, fit: "inside", withoutEnlargement: true })
         .flatten({ background: "#ffffff" })
         .toColourspace("srgb")
         .png()
         .toBuffer();
-      form.append("image[]", new Blob([new Uint8Array(png)], { type: "image/png" }), `source_${i}.png`);
     })
   );
+  pngs.forEach((png, i) => {
+    form.append("image[]", new Blob([new Uint8Array(png)], { type: "image/png" }), `source_${i}.png`);
+  });
 
   const res = await fetch("https://api.openai.com/v1/images/edits", {
     method: "POST",
