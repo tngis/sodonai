@@ -19,7 +19,7 @@
 | `public_discount_pct` | `0` | |
 | `is_active` | `false` | Жишээ зураг (`example_output`, `example_inputs`) бэлэн болтол идэвхгүй |
 | `options` | `null` | |
-| `group_seat` / `group_light` | preset бүрийн доор | Доорх "Суудал ба гэрэл" (migration `0030`) |
+| `group_seat` | preset бүрийн доор | Доорх "Суудал" (migration `0030`) |
 | `warnings_mn` | доорх 3 мөр | `fam-001`-тэй ижил |
 
 ```
@@ -43,24 +43,24 @@ Group-layout builder (`src/lib/group-layout-prompt.ts`) хэн суух/зогс
 5. Хар цагаан / монохром стиль хэрэглэхгүй — builder "Preserve individual skin
    tones" гэж заадаг тул зөрчилдөнө.
 
-## Суудал ба гэрэл — `group_seat`, `group_light`
+## Суудал — `group_seat`
 
 Group-layout builder (`src/lib/group-layout-prompt.ts`) хүмүүсийн байрлалын
-текстэд суудал болон гэрлийг нэрлэдэг. Эдгээрийг scene-тэй тааруулахын тулд
-`presets` хүснэгтийн 2 багананд хадгална (`supabase/migrations/0030_preset_group_scene.sql`).
-Админ хуудсанд гэр бүлийн ангиллын preset засахад "Суудал (англиар)", "Гэрэл
-(англиар)" талбар гарна.
+текстэд суудлыг нэрлэдэг. Үүнийг scene-тэй тааруулахын тулд `presets.group_seat`
+баганад хадгална (`supabase/migrations/0030_preset_group_scene.sql`). Админ
+хуудсанд гэр бүлийн ангиллын preset засахад "Суудал (англиар)" талбар гарна.
 
-| Багана | Утга | Prompt-д |
-|---|---|---|
-| `group_seat` | суудлын нэр, англиар | "seated side by side on the same {seat}", "standing behind the {seat}". `sofa` үед "same cushion line", бусад үед "at the same height". `null` бол суудлыг нэрлэхгүй ("seated side by side", "standing behind the seated row"). |
-| `group_light` | нийтлэг гэрэл, англиар | "Light everyone with the same {light}". `window` бол хуучин "from the same window". `null` бол "Light everyone the same way". |
+| `group_seat` | Prompt-д |
+|---|---|
+| суудлын нэр, англиар (`sofa`, `painted wooden bench`, `picnic blanket`) | "seated side by side on the same {seat}", "standing behind the {seat}". `sofa` үед "same cushion line", бусад үед "at the same height". |
+| `null` | Суудлыг нэрлэхгүй: "seated side by side", "standing behind the seated row". |
 
-Газар суусан scene-д `group_seat`-д дэвсгэрийн нэр (`picnic blanket`, `felt rug`)
-өгөх эсвэл `null` орхиж, газар/дэвсгэрийг scene-д бичнэ. Хоёулаа зүгээр ажиллана.
+Газар суусан scene-д дэвсгэрийн нэр (`picnic blanket`, `felt rug`) өгөх эсвэл
+`null` орхиж, газар/дэвсгэрийг scene-д бичнэ. 80 тэмдэгт хүртэл.
 
-Утга бүр 80 тэмдэгт хүртэл. Гэрэл нь цонх биш preset-үүдэд (студи, гадаа, тооно
-г.м.) заавал `group_light` өгнө — эс бөгөөс scene-тэй зөрчилдөнө.
+**Гэрэл** тусдаа талбаргүй — зөвхөн `internal_prompt`-ийн scene-д бичнэ. Builder
+"Light everyone with the same light described in the scene" гэж scene-ийн
+гэрлийг заадаг.
 
 ## Тойм
 
@@ -108,7 +108,6 @@ Group-layout builder (`src/lib/group-layout-prompt.ts`) хүмүүсийн ба�
 | `output_ratio` | `4:3` | |
 | `sort_order` | `1` | |
 | `group_seat` | `sofa` | migration `0030`-аар 2026-11-28-нд тохируулсан |
-| `group_light` | `window` | migration `0030`-аар 2026-11-28-нд тохируулсан |
 | `price_mnt` | `8900` | |
 | `eta_min` | `1–2` | |
 | `steps` | `1` | |
@@ -158,7 +157,7 @@ Front row — seated side by side on the same sofa, from left to right:
 
 Both are seated on the same cushion line.
 
-Use each person's own reference for facial structure, apparent age, hairstyle, and complexion. Preserve individual skin tones and natural skin texture. Light both people from the same window, but do not give them the same skin tone; they should simply look like they were photographed together under the same light.
+Use each person's own reference for facial structure, apparent age, hairstyle, and complexion. Preserve individual skin tones and natural skin texture. Light both people with the same light described in the scene, but do not give them the same skin tone; they should simply look like they were photographed together under the same light.
 
 Keep each person's head naturally scaled to their own neck, shoulders, and torso. Do not independently enlarge faces to fill the frame or make both heads the same size.
 
@@ -176,7 +175,7 @@ Front row — seated side by side on the same sofa, from left to right:
 
 Image 2 sits directly between Image 1 and Image 3. All three are seated on the same cushion line.
 
-Use each person's own reference for facial structure, apparent age, hairstyle, and complexion. Preserve individual skin tones and natural skin texture. Light everyone from the same window, but do not give everyone the same skin tone; they should simply look like they were photographed together under the same light.
+Use each person's own reference for facial structure, apparent age, hairstyle, and complexion. Preserve individual skin tones and natural skin texture. Light everyone with the same light described in the scene, but do not give everyone the same skin tone; they should simply look like they were photographed together under the same light.
 
 Keep each person's head naturally scaled to their own neck, shoulders, and torso. Do not independently enlarge faces to fill the frame or make every head the same size.
 
@@ -196,7 +195,7 @@ Back row — standing behind the sofa:
 
 Both are seated on the same cushion line. Image 3 stands behind and between Image 1 and Image 2, with their face visible above the gap between their heads.
 
-Use each person's own reference for facial structure, apparent age, hairstyle, and complexion. Preserve individual skin tones and natural skin texture. Light everyone from the same window, but do not give everyone the same skin tone; they should simply look like they were photographed together under the same light.
+Use each person's own reference for facial structure, apparent age, hairstyle, and complexion. Preserve individual skin tones and natural skin texture. Light everyone with the same light described in the scene, but do not give everyone the same skin tone; they should simply look like they were photographed together under the same light.
 
 Keep each person's head naturally scaled to their own neck, shoulders, and torso. Do not independently enlarge faces to fill the frame or make every head the same size. Keep the seated and standing rows close enough to look like one group.
 
@@ -217,7 +216,7 @@ Back row — standing behind the sofa:
 
 Image 2 sits directly between Image 1 and Image 3. All three are seated on the same cushion line. Image 4 stands behind Image 2, with their face visible above Image 2's head.
 
-Use each person's own reference for facial structure, apparent age, hairstyle, and complexion. Preserve individual skin tones and natural skin texture. Light everyone from the same window, but do not give everyone the same skin tone; they should simply look like they were photographed together under the same light.
+Use each person's own reference for facial structure, apparent age, hairstyle, and complexion. Preserve individual skin tones and natural skin texture. Light everyone with the same light described in the scene, but do not give everyone the same skin tone; they should simply look like they were photographed together under the same light.
 
 Keep each person's head naturally scaled to their own neck, shoulders, and torso. Do not independently enlarge faces to fill the frame or make every head the same size. Keep the seated and standing rows close enough to look like one group.
 
@@ -239,7 +238,7 @@ Back row — standing behind the sofa:
 
 Image 2 sits directly between Image 1 and Image 3. All three are seated on the same cushion line. Image 4 stands behind and between Image 1 and Image 2, with their face visible above the gap between their heads. Image 5 stands behind and between Image 2 and Image 3, with their face visible above the gap between their heads.
 
-Use each person's own reference for facial structure, apparent age, hairstyle, and complexion. Preserve individual skin tones and natural skin texture. Light everyone from the same window, but do not give everyone the same skin tone; they should simply look like they were photographed together under the same light.
+Use each person's own reference for facial structure, apparent age, hairstyle, and complexion. Preserve individual skin tones and natural skin texture. Light everyone with the same light described in the scene, but do not give everyone the same skin tone; they should simply look like they were photographed together under the same light.
 
 Keep each person's head naturally scaled to their own neck, shoulders, and torso. Do not independently enlarge faces to fill the frame or make every head the same size. Keep the seated and standing rows close enough to look like one group.
 
@@ -256,7 +255,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Цагаан сарын засалтай гэрт, үндэсний дээлтэй гэр бүлийн баярын хөрөг.
 - **description_en:** A festive family portrait in national deel, at home decorated for Tsagaan Sar.
 - **output_ratio:** 4:3 · **sort_order:** 2 · **Суудал:** sofa
-- **group_seat:** `sofa` · **group_light:** `window`
+- **group_seat:** `sofa`
 - **internal_prompt:**
   ```
   Photograph the sofa straight on with a level camera. Dress everyone in traditional Mongolian deel in rich jewel tones with silk sashes. Set the portrait in a warm Mongolian living room decorated for Tsagaan Sar, with a low festive table of layered ul boov pastries kept below knee height so it never covers anyone. Use soft window daylight with a warm lamp glow, and keep the light on skin neutral.
@@ -268,7 +267,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Гацуур мод, гэрэлт чимэглэлтэй дулаахан зочны өрөөнд шинэ жилийн гэр бүлийн зураг.
 - **description_en:** A New Year family photo in a cosy living room with a decorated tree and fairy lights.
 - **output_ratio:** 4:3 · **sort_order:** 3 · **Суудал:** sofa
-- **group_seat:** `sofa` · **group_light:** `soft key light from the front`
+- **group_seat:** `sofa`
 - **internal_prompt:**
   ```
   Photograph the sofa straight on with a level camera. Set the portrait in a cosy living room on New Year's Eve, with a decorated fir tree to one side and warm fairy lights softly out of focus in the background. Dress everyone in smart festive clothing in deep reds, greens and creams. Light the group with a soft key light from the front and let the background glow warmly, keeping the light on skin neutral.
@@ -280,7 +279,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Мэргэжлийн студийн гэрэлтэй, энгийн фонтой цэвэрхэн гэр бүлийн хөрөг.
 - **description_en:** A clean family portrait with professional studio lighting and a simple backdrop.
 - **output_ratio:** 4:3 · **sort_order:** 4 · **Суудал:** sofa
-- **group_seat:** `sofa` · **group_light:** `large soft box from the front-left`
+- **group_seat:** `sofa`
 - **internal_prompt:**
   ```
   Photograph the sofa straight on with a level camera at chest height. Place a cream linen sofa in front of a seamless warm-grey studio backdrop with a gentle light falloff toward the edges. Light the group with a large soft box from the front-left and a subtle fill from the right, with no harsh shadows. Dress everyone in coordinated neutral tones of white, beige and soft grey, and keep the light on skin neutral.
@@ -292,7 +291,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Цайвар модон эдлэл, ургамал бүхий гэгээлэг Скандинав маягийн өрөөнд өглөөний зураг.
 - **description_en:** A bright morning portrait in a Scandinavian-style room with light wood and plants.
 - **output_ratio:** 4:3 · **sort_order:** 5 · **Суудал:** sofa
-- **group_seat:** `sofa` · **group_light:** `window`
+- **group_seat:** `sofa`
 - **internal_prompt:**
   ```
   Photograph the sofa straight on with a level camera. Set the portrait in a bright Scandinavian living room with a light linen sofa, pale oak floors, white walls and a few green plants. Let soft, diffused morning daylight fill the room from a large window. Keep the palette airy and natural, and keep the light on skin neutral.
@@ -304,7 +303,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Арьсан буйдан, номын тавиуртай, дулаан гэрэлтэй сонгодог танхимд гэр бүлийн хөрөг.
 - **description_en:** A family portrait in a classic lounge with a leather sofa and bookshelves.
 - **output_ratio:** 4:3 · **sort_order:** 6 · **Суудал:** sofa
-- **group_seat:** `sofa` · **group_light:** `window`
+- **group_seat:** `sofa`
 - **internal_prompt:**
   ```
   Photograph the sofa straight on with a level camera. Set the portrait in a classic home library with a deep brown leather chesterfield sofa, floor-to-ceiling wooden bookshelves and a brass reading lamp. Light the group with soft window light from the side and a warm lamp glow in the background. Dress everyone in smart-casual clothes in navy, camel and cream, and keep the light on skin neutral.
@@ -316,7 +315,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Цонхны дэргэд хаврын цэцэгстэй, цайвар өнгөтэй гэгээлэг гэр бүлийн зураг.
 - **description_en:** A light, airy family photo with spring flowers by the window.
 - **output_ratio:** 4:3 · **sort_order:** 7 · **Суудал:** sofa
-- **group_seat:** `sofa` · **group_light:** `window`
+- **group_seat:** `sofa`
 - **internal_prompt:**
   ```
   Photograph the sofa straight on with a level camera. Set the portrait in a sunlit living room with a soft white sofa, vases of fresh tulips and cherry blossom branches, and sheer curtains. Let bright spring daylight pour gently through the window. Dress everyone in pastel spring clothing, and keep the light on skin neutral.
@@ -328,7 +327,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Сүлжмэл хөнжил, намрын өнгөтэй дулаахан өрөөнд гэр бүлийн зураг.
 - **description_en:** A warm family photo in a cosy room with knit throws and autumn colours.
 - **output_ratio:** 4:3 · **sort_order:** 8 · **Суудал:** sofa
-- **group_seat:** `sofa` · **group_light:** `window`
+- **group_seat:** `sofa`
 - **internal_prompt:**
   ```
   Photograph the sofa straight on with a level camera. Set the portrait in a cosy living room in autumn, with chunky knit throws on the sofa, a few pumpkins and dried leaves on a side table, and golden trees visible through the window. Light the group with soft late-afternoon window light. Dress everyone in knitwear in rust, mustard and warm brown, and keep the light on skin neutral.
@@ -340,7 +339,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Хотын гэрлүүд харагдах том цонхтой орон сууцанд үдшийн гэр бүлийн зураг.
 - **description_en:** An evening family photo in an apartment with a large window over the city lights.
 - **output_ratio:** 4:3 · **sort_order:** 9 · **Суудал:** sofa
-- **group_seat:** `sofa` · **group_light:** `warm, soft key light from the front`
+- **group_seat:** `sofa`
 - **internal_prompt:**
   ```
   Photograph the sofa straight on with a level camera. Set the portrait in a modern high-rise apartment at dusk, with floor-to-ceiling windows showing softly blurred city lights behind the sofa. Light the group with a warm, soft key light from the front so faces stay clearly lit against the evening sky. Dress everyone in elegant evening clothing in dark tones, and keep the light on skin neutral.
@@ -352,7 +351,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** 1970-аад оны хэв маягтай зочны өрөө, хальсан зургийн өнгө аястай гэр бүлийн зураг.
 - **description_en:** A family photo in a 1970s-style living room with an analogue film look.
 - **output_ratio:** 4:3 · **sort_order:** 10 · **Суудал:** sofa
-- **group_seat:** `sofa` · **group_light:** `null`
+- **group_seat:** `sofa`
 - **internal_prompt:**
   ```
   Photograph the sofa straight on with a level camera. Set the portrait in a 1970s living room with a mustard velvet sofa, wood-panelled walls, a shag rug and a vintage lamp. Give the image the warm colours and gentle grain of 35mm film from that era. Dress everyone in 70s-inspired clothing in orange, brown and cream, and keep the light on skin neutral.
@@ -364,7 +363,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Бүгд ижил пижамтай, амралтын өдрийн өглөөний хөгжилтэй гэр бүлийн зураг.
 - **description_en:** A playful weekend-morning family photo in matching pajamas.
 - **output_ratio:** 4:3 · **sort_order:** 11 · **Суудал:** sofa
-- **group_seat:** `sofa` · **group_light:** `window`
+- **group_seat:** `sofa`
 - **internal_prompt:**
   ```
   Photograph the sofa straight on with a level camera. Dress everyone in matching soft cotton pajamas in a red-and-white check pattern. Set the portrait in a bright, homely living room on a weekend morning, with cushions, a cosy blanket and mugs on a low table kept below knee height. Use soft morning window light, and keep the light on skin neutral.
@@ -376,7 +375,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Уламжлалт хээтэй тавилга бүхий Монгол гэрийн дотор, дээлтэй гэр бүлийн хөрөг.
 - **description_en:** A family portrait in deel inside a traditional Mongolian ger.
 - **output_ratio:** 4:3 · **sort_order:** 12 · **Суудал:** painted wooden bench
-- **group_seat:** `painted wooden bench` · **group_light:** `soft daylight from the toono roof ring`
+- **group_seat:** `painted wooden bench`
 - **internal_prompt:**
   ```
   Photograph the painted wooden bench straight on with a level camera. Set the portrait inside a traditional Mongolian ger, with orange-painted wooden furniture decorated with classic patterns, felt walls, colourful hanging textiles and a carpet on the floor. Dress everyone in traditional Mongolian deel. Let soft daylight fall from the open toono roof ring above, with warm fill from the room, and keep the light on skin neutral.
@@ -388,7 +387,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Нар жаргахын алтан гэрэлд, ард нь гэр харагдах уудам тал нутагт гэр бүлийн зураг.
 - **description_en:** A family photo on the open steppe at golden hour, with a ger in the distance.
 - **output_ratio:** 4:3 · **sort_order:** 13 · **Суудал:** wooden bench
-- **group_seat:** `wooden bench` · **group_light:** `warm, low sunlight from the side`
+- **group_seat:** `wooden bench`
 - **internal_prompt:**
   ```
   Photograph the wooden bench straight on with a level camera. Set the portrait on the open Mongolian steppe at golden hour, with rolling green hills and a white ger softly out of focus in the distance. Light the group with warm, low sunlight from the side and a soft fill so no face falls into shadow. Dress everyone in casual outdoor clothing in earthy tones, and keep the light on skin neutral.
@@ -400,7 +399,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Ногоон модтой, нарлаг зуны цэцэрлэгт хүрээлэнд гэр бүлийн зураг.
 - **description_en:** A family photo in a sunny summer park among green trees.
 - **output_ratio:** 4:3 · **sort_order:** 14 · **Суудал:** park bench
-- **group_seat:** `park bench` · **group_light:** `soft open shade`
+- **group_seat:** `park bench`
 - **internal_prompt:**
   ```
   Photograph the park bench straight on with a level camera. Set the portrait in a leafy city park in summer, with lush green trees and dappled sunlight softly blurred in the background. Place the group in open shade so the light on faces is even and soft. Dress everyone in light summer clothing in white, blue and soft green, and keep the light on skin neutral.
@@ -412,7 +411,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Нарсан ойн дундах модон байшингийн өмнө, байгалийн өнгө аястай гэр бүлийн зураг.
 - **description_en:** A family photo in front of a log cabin in a pine forest.
 - **output_ratio:** 4:3 · **sort_order:** 15 · **Суудал:** log bench
-- **group_seat:** `log bench` · **group_light:** `soft daylight filtering through the trees`
+- **group_seat:** `log bench`
 - **internal_prompt:**
   ```
   Photograph the log bench straight on with a level camera. Set the portrait in front of a wooden cabin in a pine forest, with tall pines and soft forest light in the background. Light the group with soft, diffused daylight filtering through the trees. Dress everyone in flannel shirts, knitwear and outdoor jackets in forest green, red and brown, and keep the light on skin neutral.
@@ -424,7 +423,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Хөх ус, уулс харагдах Хөвсгөл нуурын эрэг дээр гэр бүлийн зураг.
 - **description_en:** A family photo on the shore of Lake Khövsgöl, with blue water and mountains behind.
 - **output_ratio:** 4:3 · **sort_order:** 16 · **Суудал:** driftwood bench
-- **group_seat:** `driftwood bench` · **group_light:** `soft late-morning daylight`
+- **group_seat:** `driftwood bench`
 - **internal_prompt:**
   ```
   Photograph the driftwood bench straight on with a level camera. Set the portrait on the pebbly shore of Lake Khövsgöl, with clear blue water, larch-covered mountains and a bright sky softly out of focus behind. Light the group with soft late-morning daylight, using a gentle fill so faces are evenly lit. Dress everyone in relaxed outdoor clothing in white, navy and sand tones, and keep the light on skin neutral.
@@ -436,7 +435,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Цасанд хучигдсан модтой, үлгэрийн мэт өвлийн байгальд гэр бүлийн зураг.
 - **description_en:** A family photo in a fairy-tale winter landscape with snow-covered trees.
 - **output_ratio:** 4:3 · **sort_order:** 17 · **Суудал:** wooden bench
-- **group_seat:** `wooden bench` · **group_light:** `soft, overcast winter daylight`
+- **group_seat:** `wooden bench`
 - **internal_prompt:**
   ```
   Photograph the wooden bench straight on with a level camera. Set the portrait in a snowy winter forest, with snow-covered pine trees and gently falling snowflakes softly blurred in the background. Light the group with soft, overcast winter daylight and a warm fill so faces don't look cold or blue. Dress everyone in warm winter coats, knitted hats and scarves in cream, red and grey, and keep the light on skin neutral.
@@ -448,7 +447,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Тансаг танхимд, албан ёсны хувцастай, сонгодог маягийн гэр бүлийн хөрөг.
 - **description_en:** A classic formal family portrait in an elegant grand hall.
 - **output_ratio:** 4:3 · **sort_order:** 18 · **Суудал:** tufted settee
-- **group_seat:** `tufted settee` · **group_light:** `soft window light from one side`
+- **group_seat:** `tufted settee`
 - **internal_prompt:**
   ```
   Photograph the tufted settee straight on with a level camera. Set the portrait in an elegant grand hall with tall windows, heavy drapes, a crystal chandelier and a deep green velvet settee. Light the group with soft, painterly window light from one side and a gentle fill, in the spirit of classic portrait photography. Dress everyone in formal attire in black, ivory and deep jewel tones, and keep the light on skin neutral.
@@ -460,7 +459,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Дулаахан, тохилог кафены буланд, амралтын өдрийн гэр бүлийн зураг.
 - **description_en:** A relaxed weekend family photo in a cosy café corner.
 - **output_ratio:** 4:3 · **sort_order:** 19 · **Суудал:** café banquette
-- **group_seat:** `café banquette` · **group_light:** `soft daylight from the café window`
+- **group_seat:** `café banquette`
 - **internal_prompt:**
   ```
   Photograph the café banquette straight on with a level camera. Set the portrait in a cosy neighbourhood café with a green leather banquette, warm wooden tables kept below knee height, hanging pendant lights and shelves of plants. Light the group with soft daylight from the café window and a warm ambient glow. Dress everyone in casual weekend clothing, and keep the light on skin neutral.
@@ -472,7 +471,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Хөдөөгийн модон байшингийн үүдэнд, зуны үдшийн дулаан гэрэлд гэр бүлийн зураг.
 - **description_en:** A family photo on a countryside wooden porch in warm summer-evening light.
 - **output_ratio:** 4:3 · **sort_order:** 20 · **Суудал:** porch bench
-- **group_seat:** `porch bench` · **group_light:** `warm, low summer-evening sun`
+- **group_seat:** `porch bench`
 - **internal_prompt:**
   ```
   Photograph the porch bench straight on with a level camera. Set the portrait on the wooden front porch of a countryside house, with painted railings, potted flowers and green fields beyond. Light the group with warm, low summer-evening sun and a soft fill so every face is clearly lit. Dress everyone in simple linen and cotton clothing in white, denim and soft earth tones, and keep the light on skin neutral.
@@ -484,7 +483,7 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 - **description_mn:** Ногоон ургамал, цэцэгсээр дүүрэн шилэн хүлэмжинд гэгээлэг гэр бүлийн зураг.
 - **description_en:** A bright family photo in a glass greenhouse full of plants and flowers.
 - **output_ratio:** 4:3 · **sort_order:** 21 · **Суудал:** garden bench
-- **group_seat:** `garden bench` · **group_light:** `bright, diffused daylight through the glass roof`
+- **group_seat:** `garden bench`
 - **internal_prompt:**
   ```
   Photograph the garden bench straight on with a level camera. Set the portrait in a Victorian-style glass greenhouse filled with lush green plants, ferns and blooming flowers. Let bright, diffused daylight come through the glass roof so the light is soft and even. Dress everyone in fresh spring clothing in white, sage green and blush tones, and keep the light on skin neutral.
@@ -495,6 +494,6 @@ Photograph the sofa straight on with a level camera. Include the seated people's
 ## DB-д оруулахын өмнө
 
 1. Жишээ зураг үүсгэж R2-д хадгалах (`example_output`, `example_inputs`) → дараа нь `is_active = true`.
-2. `group_seat`, `group_light`-ийг preset бүрийн доор бичсэнээр оруулах (баганууд `0030`-аар 2026-11-28-нд нэмэгдсэн). `ai_model`-ийг админ хуудасны "AI модель" жагсаалтаас `gpt-image-2.6-sunburst` гэж сонгоно.
+2. `group_seat`-ийг preset бүрийн доор бичсэнээр оруулах (багана `0030`-аар нэмэгдсэн). `ai_model`-ийг админ хуудасны "AI модель" жагсаалтаас `gpt-image-2.6-sunburst` гэж сонгоно.
 3. Үнэ, `sort_order`-ыг бизнесийн шийдвэрээр баталгаажуулах.
 4. `fam-001`-ийн ⚠️ тэмдэглэсэн `required_max` засварыг хамт оруулж болно (`name_en`, `description_en` 2026-11-28-нд засагдсан).

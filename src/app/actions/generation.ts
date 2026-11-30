@@ -30,7 +30,7 @@ export interface RunGenerationParams {
   uploadPaths: string[];
   internalPrompt: string;
   model: string;
-  /** Preset's group_seat/group_light for group-layout prompts (null = legacy sofa). */
+  /** Preset's group_seat for group-layout prompts (null = legacy sofa). */
   groupScene?: GroupScene | null;
   options: {
     ratio: string;

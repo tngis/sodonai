@@ -117,7 +117,6 @@ interface PresetForm {
   internal_prompt: string;
   ai_model: string;
   group_seat: string;
-  group_light: string;
   example_output: string;
   example_before: string;
   example_type: string;
@@ -164,7 +163,6 @@ function rowToForm(p: PresetRow): PresetForm {
     internal_prompt: p.internal_prompt,
     ai_model: p.ai_model ?? "",
     group_seat: p.group_seat ?? "",
-    group_light: p.group_light ?? "",
     example_output: p.example_output,
     example_before: p.example_before ?? "",
     example_type: p.example_type ?? "single",
@@ -196,7 +194,6 @@ function emptyForm(categories: CategoryLite[]): PresetForm {
     internal_prompt: "",
     ai_model: AI_MODEL_OPTIONS[0],
     group_seat: "",
-    group_light: "",
     example_output: "",
     example_before: "",
     example_type: "single",
@@ -244,7 +241,6 @@ function buildInput(f: PresetForm): PresetInput {
     internal_prompt: f.internal_prompt,
     ai_model: f.ai_model.trim() || null,
     group_seat: f.group_seat.trim() || null,
-    group_light: f.group_light.trim() || null,
     example_output: f.example_output,
     example_before:
       f.example_type === "before_after" ? f.example_before || null : null,
@@ -648,26 +644,18 @@ export function PresetManager({
               />
               {isGroupLayoutCategory(editing.category_id) && (
                 <div className="flex flex-col gap-2">
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <TextField
-                      label="Суудал (англиар)"
-                      value={editing.group_seat}
-                      onChange={(v) => patch({ group_seat: v })}
-                      placeholder="sofa, wooden bench, picnic blanket"
-                      mono
-                    />
-                    <TextField
-                      label="Гэрэл (англиар)"
-                      value={editing.group_light}
-                      onChange={(v) => patch({ group_light: v })}
-                      placeholder="soft light from the crown"
-                      mono
-                    />
-                  </div>
+                  <TextField
+                    label="Суудал (англиар)"
+                    value={editing.group_seat}
+                    onChange={(v) => patch({ group_seat: v })}
+                    placeholder="sofa, wooden bench, picnic blanket"
+                    mono
+                  />
                   <p className="text-xs text-muted-foreground">
-                    Хүмүүсийн байрлалын prompt-д орно: &quot;seated on the same {"{суудал}"}&quot;, &quot;Light
-                    everyone with the same {"{гэрэл}"}&quot;. Суудал хоосон бол тавилга нэрлэхгүй. Гэрэл =
-                    &quot;window&quot; бол &quot;from the same window&quot;. Prompt-ын scene-тэй таарч байх ёстой.
+                    Хүмүүсийн байрлалын prompt-д орно: &quot;seated side by side on the same{" "}
+                    {"{суудал}"}&quot;, &quot;standing behind the {"{суудал}"}&quot;. Хоосон бол тавилга
+                    нэрлэхгүй. Дотоод prompt-ын scene-тэй таарч байх ёстой; гэрлийг зөвхөн дотоод prompt-д
+                    бичнэ.
                   </p>
                 </div>
               )}

@@ -95,15 +95,8 @@ function backSpotFor(
   return { kind: "gap", i: j - 1, center: 2 * (j - 1) + 2 === front.length };
 }
 
-// No scene info (migration 0030 not applied yet) → the original sofa + window text.
-const LEGACY_SCENE: GroupScene = { seat: "sofa", light: "window" };
-
-// "Light everyone …": the legacy window keeps its original wording; any other
-// source is "with the same <light>"; none named = just "the same way".
-function lightPhrase(light: string | null): string {
-  if (light === "window") return "from the same window";
-  return light ? `with the same ${light}` : "the same way";
-}
+// No scene info (group_seat column absent) → the original sofa wording.
+const LEGACY_SCENE: GroupScene = { seat: "sofa" };
 
 interface Attached extends GroupPerson {
   /** 1-based position in the provider attachment list. */
@@ -119,8 +112,8 @@ interface Attached extends GroupPerson {
  *
  * `uploadUrls[i]` is the signed URL of uploadPaths[i] (form field file_i).
  * `scenePrompt` is the preset's internal_prompt, used as the scene/style
- * (camera, lighting, environment) section. `groupScene` (group_seat/group_light) names
- * the seat and the light the layout text refers to, so it matches the scene.
+ * (camera, lighting, environment) section. `groupScene` (group_seat) names
+ * the seat the layout text refers to, so it matches the scene.
  */
 export function buildGroupGeneration({
   layout,
@@ -296,7 +289,7 @@ function composePrompt(
   paragraphs.push(
     solo
       ? "Use the reference for facial structure, apparent age, hairstyle, and complexion. Preserve the person's skin tone and natural skin texture."
-      : `Use each person's own reference for facial structure, apparent age, hairstyle, and complexion. Preserve individual skin tones and natural skin texture. Light ${pair ? "both people" : "everyone"} ${lightPhrase(setting.light)}, but do not give ${pair ? "them" : "everyone"} the same skin tone; they should simply look like they were photographed together under the same light.`,
+      : `Use each person's own reference for facial structure, apparent age, hairstyle, and complexion. Preserve individual skin tones and natural skin texture. Light ${pair ? "both people" : "everyone"} with the same light described in the scene, but do not give ${pair ? "them" : "everyone"} the same skin tone; they should simply look like they were photographed together under the same light.`,
   );
 
   // Proportions.

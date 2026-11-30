@@ -48,9 +48,8 @@ export interface PresetInput {
   warnings_mn: string[];
   internal_prompt: string;
   ai_model: string | null;
-  /** Group-layout presets: seat / shared light named in the layout prompt. */
+  /** Group-layout presets: the seat named in the layout prompt. */
   group_seat: string | null;
-  group_light: string | null;
   example_output: string;
   example_before: string | null;
   example_type: string;
@@ -62,12 +61,8 @@ export interface PresetInput {
   is_active: boolean;
 }
 
-function withCleanGroupScene<T extends Pick<PresetInput, "group_seat" | "group_light">>(input: T): T {
-  return {
-    ...input,
-    group_seat: cleanGroupSceneText(input.group_seat, "Суудал"),
-    group_light: cleanGroupSceneText(input.group_light, "Гэрэл"),
-  };
+function withCleanGroupScene<T extends Pick<PresetInput, "group_seat">>(input: T): T {
+  return { ...input, group_seat: cleanGroupSceneText(input.group_seat, "Суудал") };
 }
 
 function revalidateAdmin() {

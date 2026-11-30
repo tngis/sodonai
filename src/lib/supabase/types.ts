@@ -97,7 +97,6 @@ export interface Database {
           internal_prompt: string;
           ai_model: string | null;
           group_seat: string | null;
-          group_light: string | null;
           example_output: string;
           example_before: string | null;
           example_type: string;
@@ -126,7 +125,6 @@ export interface Database {
           internal_prompt: string;
           ai_model?: string | null;
           group_seat?: string | null;
-          group_light?: string | null;
           example_output: string;
           example_before?: string | null;
           example_type?: string;
