@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { updatePrintFulfillment } from "@/app/actions/admin";
 import { retryGeneration } from "@/app/actions/generation";
-import { findFrame, findSize, FRAMES, SIZES } from "@/lib/print-catalog";
+import { findFrame, findSize, ALL_FRAMES, SIZES } from "@/lib/print-catalog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -288,7 +288,7 @@ export function OrderManager({
                 <FilterSelect label="Хүргэлт" value={filters.delivery} onChange={(v) => setFilter("delivery", v)}
                   options={[{ value: "all", label: "Бүгд" }, ...Object.entries(DELIVERY_LABELS).map(([value, label]) => ({ value, label }))]} />
                 <FilterSelect label="Жааз" value={filters.frame} onChange={(v) => setFilter("frame", v)}
-                  options={[{ value: "all", label: "Бүгд" }, ...FRAMES.map((f) => ({ value: f.id, label: f.name_mn }))]} />
+                  options={[{ value: "all", label: "Бүгд" }, ...ALL_FRAMES.map((f) => ({ value: f.id, label: f.retired ? `${f.name_mn} (хуучин)` : f.name_mn }))]} />
                 <FilterSelect label="Хэмжээ" value={filters.size} onChange={(v) => setFilter("size", v)}
                   options={[{ value: "all", label: "Бүгд" }, ...SIZES.map((s) => ({ value: s.id, label: s.label }))]} />
               </>

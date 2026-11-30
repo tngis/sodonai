@@ -14,6 +14,8 @@ import { getPresetModelConfig } from "@/lib/presets-server";
 import { refundForGeneration, rechargeForRetry } from "@/lib/wallet-server";
 import { assertCapability } from "@/lib/auth-admin";
 import { callAI } from "@/lib/ai/generate";
+import type { GroupLayout, GroupScene } from "@/lib/group-layout";
+import { buildGroupGeneration } from "@/lib/group-layout-prompt";
 import type { Database } from "@/lib/supabase/types";
 
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
@@ -28,10 +30,14 @@ export interface RunGenerationParams {
   uploadPaths: string[];
   internalPrompt: string;
   model: string;
+  /** Preset's group_seat/group_light for group-layout prompts (null = legacy sofa). */
+  groupScene?: GroupScene | null;
   options: {
     ratio: string;
     background: string | null;
     isPrivate?: boolean;
+    /** Group-photo people count + placement; appended to the prompt. */
+    layout?: GroupLayout | null;
   };
   /** Retry counter — keys the refund per attempt (see refundForGeneration). */
   attempt?: number;
@@ -44,6 +50,7 @@ export async function runGeneration({
   uploadPaths,
   internalPrompt,
   model,
+  groupScene,
   options,
   attempt = 0,
 }: RunGenerationParams): Promise<void> {
@@ -85,11 +92,22 @@ export async function runGeneration({
 
     await updateGen({ progress: 20 });
 
+    // Group-layout orders: the attachment list and the prompt's "Image N"
+    // references are built together from the layout, so they can't drift.
+    const aiInput = options.layout
+      ? buildGroupGeneration({
+          layout: options.layout,
+          uploadUrls: signedUrls,
+          scenePrompt: internalPrompt,
+          groupScene,
+        })
+      : { imageUrls: signedUrls, prompt: internalPrompt };
+
     log("generation.ai_call");
     const { imageUrls } = await callAI({
       model,
-      imageUrls: signedUrls,
-      prompt: internalPrompt,
+      imageUrls: aiInput.imageUrls,
+      prompt: aiInput.prompt,
       options,
     });
 
@@ -197,6 +215,7 @@ interface RetrySnapshot {
   background: string | null;
   isPrivate?: boolean;
   uploadPaths?: string[];
+  layout?: GroupLayout | null;
 }
 
 // Admin re-run of a failed generation. Reuses the original order's uploads and
@@ -244,7 +263,7 @@ export async function retryGeneration(generationId: string): Promise<void> {
 
   // Resolve model/prompt up front (read-only) so a misconfigured preset fails
   // before any money or state is touched.
-  const { prompt: internalPrompt, model } = await getPresetModelConfig(order.preset_id);
+  const { prompt: internalPrompt, model, groupScene } = await getPresetModelConfig(order.preset_id);
 
   // Reverse the failed run's refund so a successful retry stays paid. If the
   // user already spent it, block — don't hand out a free result.
@@ -292,10 +311,12 @@ export async function retryGeneration(generationId: string): Promise<void> {
       uploadPaths,
       internalPrompt,
       model,
+      groupScene,
       options: {
         ratio: snapshot.ratio,
         background: snapshot.background,
         isPrivate: snapshot.isPrivate,
+        layout: snapshot.layout ?? null,
       },
       attempt: nextAttempt,
     }),

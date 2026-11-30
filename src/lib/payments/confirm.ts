@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { runGeneration } from "@/app/actions/generation";
 import { getPresetModelConfig } from "@/lib/presets-server";
 import type { Database } from "@/lib/supabase/types";
+import type { GroupLayout } from "@/lib/group-layout";
 
 type PaymentRow = Database["public"]["Tables"]["payments"]["Row"];
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
@@ -14,6 +15,7 @@ interface OptionsSnapshot {
   isPrivate: boolean;
   pricing?: { full: number; discount: number; paid: number };
   uploadPaths: string[];
+  layout?: GroupLayout | null;
 }
 
 export type ConfirmResult =
@@ -127,7 +129,7 @@ export async function ensureGenerationForOrder(order: OrderRow): Promise<string 
 
   if (!gen) throw new Error("Failed to create generation");
 
-  const { prompt: internalPrompt, model } = await getPresetModelConfig(order.preset_id);
+  const { prompt: internalPrompt, model, groupScene } = await getPresetModelConfig(order.preset_id);
 
   after(() =>
     runGeneration({
@@ -137,10 +139,12 @@ export async function ensureGenerationForOrder(order: OrderRow): Promise<string 
       uploadPaths: snapshot.uploadPaths ?? [],
       internalPrompt,
       model,
+      groupScene,
       options: {
         ratio: snapshot.ratio,
         background: snapshot.background,
         isPrivate: snapshot.isPrivate,
+        layout: snapshot.layout ?? null,
       },
     }),
   );

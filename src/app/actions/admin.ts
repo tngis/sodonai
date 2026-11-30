@@ -7,6 +7,7 @@ import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { r2, EXAMPLES_BUCKET, publicUrl } from "@/lib/r2/client";
 import { assertCapability } from "@/lib/auth-admin";
+import { cleanGroupSceneText } from "@/lib/group-layout";
 import {
   applyPrintFulfillment,
   type PrintFulfillmentInput,
@@ -47,6 +48,9 @@ export interface PresetInput {
   warnings_mn: string[];
   internal_prompt: string;
   ai_model: string | null;
+  /** Group-layout presets: seat / shared light named in the layout prompt. */
+  group_seat: string | null;
+  group_light: string | null;
   example_output: string;
   example_before: string | null;
   example_type: string;
@@ -56,6 +60,14 @@ export interface PresetInput {
   required_max: number;
   sort_order: number;
   is_active: boolean;
+}
+
+function withCleanGroupScene<T extends Pick<PresetInput, "group_seat" | "group_light">>(input: T): T {
+  return {
+    ...input,
+    group_seat: cleanGroupSceneText(input.group_seat, "Суудал"),
+    group_light: cleanGroupSceneText(input.group_light, "Гэрэл"),
+  };
 }
 
 function revalidateAdmin() {
@@ -96,7 +108,7 @@ export async function createPreset(input: PresetInput): Promise<void> {
   if (!input.id.trim()) throw new Error("ID хоосон байж болохгүй.");
   if (!input.category_id) throw new Error("Ангилал сонгоно уу.");
   const admin = createAdminClient();
-  const { error } = await admin.from("presets").insert(input);
+  const { error } = await admin.from("presets").insert(withCleanGroupScene(input));
   if (error) throw new Error(error.message);
   revalidateAdmin();
 }
@@ -104,7 +116,7 @@ export async function createPreset(input: PresetInput): Promise<void> {
 export async function updatePreset(id: string, input: Omit<PresetInput, "id">): Promise<void> {
   await assertCapability("catalog");
   const admin = createAdminClient();
-  const { error } = await admin.from("presets").update(input).eq("id", id);
+  const { error } = await admin.from("presets").update(withCleanGroupScene(input)).eq("id", id);
   if (error) throw new Error(error.message);
   revalidateAdmin();
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, Suspense } from "react";
+import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -14,7 +14,17 @@ import { createPrintIntent, payPrintWithWallet } from "@/app/actions/print";
 import { getWalletBalance } from "@/app/actions/wallet";
 import { formatMnt } from "@/lib/wallet";
 import { formatAddress } from "@/lib/address";
-import { FRAMES, SIZES, findFrame, findSize, priceFor, DEFAULT_FRAME_ID, DEFAULT_SIZE_ID } from "@/lib/print-catalog";
+import {
+  FRAMES,
+  findFrame,
+  priceFor,
+  sizesForAspect,
+  orientedDims,
+  orientedLabel,
+  DEFAULT_FRAME_ID,
+  DEFAULT_SIZE_ID,
+} from "@/lib/print-catalog";
+import { FramedPrint, FrameCorner, frameGeometry, WALLPAPER_STYLE } from "@/components/print/framed-preview";
 import { banks } from "@/lib/banks";
 import { AddressForm } from "@/components/print/address-form";
 import { Button } from "@/components/ui/button";
@@ -42,16 +52,24 @@ type PaymentPhase =
 
 const POLL_MS = 2500;
 
-// Tune these to adjust the size-responsive live preview.
+// Live preview sizing: the framed print is fitted into the stage, then scaled
+// by print size (small prints look smaller) so sizes compare at a glance.
+const PREVIEW_MAX_HEIGHT_PX = 360;
 const PREVIEW_CATALOG_MAX_CM = 60;
-const PREVIEW_SCALE_MIN = 0.58;
-const PREVIEW_SCALE_MAX = 1.0;
-const PREVIEW_BASE_REM = 18;
+// Small prints shrink only slightly — enough to read the size difference
+// without leaving a big empty wall around the frame.
+const PREVIEW_SCALE_MIN = 0.85;
+// Until the selected image's real aspect is measured, assume GPT's 2:3 portrait.
+const FALLBACK_ASPECT = 2 / 3;
 
-// Parse "2:3" → aspect (w/h); default to 3/4 portrait.
-function ratioToAspect(ratio: string): number {
-  const m = ratio.match(/^(\d+):(\d+)$/);
-  return m ? Number(m[1]) / Number(m[2]) : 3 / 4;
+// "2:3" from an aspect (w/h), reduced to small integers for display.
+function aspectLabel(aspect: number): string {
+  const candidates: [number, number][] = [[1, 1], [2, 3], [3, 4], [4, 5], [5, 7], [9, 16]];
+  const target = Math.min(aspect, 1 / aspect);
+  const [a, b] = candidates.reduce((best, c) =>
+    Math.abs(c[0] / c[1] - target) < Math.abs(best[0] / best[1] - target) ? c : best,
+  );
+  return aspect > 1 ? `${b}:${a}` : `${a}:${b}`;
 }
 
 function PrintConfigurator() {
@@ -77,10 +95,50 @@ function PrintConfigurator() {
 
   const [payment, setPayment] = useState<PaymentPhase>({ kind: "idle" });
 
-  const frame = findFrame(frameId)!;
-  const size = findSize(sizeId)!;
-  const price = priceFor(sizeId, frameId);
   const selected = gallery.find((g) => g.path === selectedPath) ?? null;
+
+  // Real aspect (w/h) of the selected image — drives the suggested sizes and
+  // the preview, so the whole image prints without cropping.
+  const [imageAspect, setImageAspect] = useState<number | null>(null);
+  useEffect(() => {
+    if (!selected?.url) return;
+    let cancelled = false;
+    const img = new window.Image();
+    img.onload = () => {
+      if (!cancelled && img.naturalWidth && img.naturalHeight) {
+        setImageAspect(img.naturalWidth / img.naturalHeight);
+      }
+    };
+    img.src = selected.url;
+    return () => {
+      cancelled = true;
+    };
+  }, [selected?.url]);
+  const aspect = imageAspect ?? FALLBACK_ASPECT;
+
+  // Suggested sizes follow the image's ratio. If the chosen size doesn't fit
+  // the new image, fall back to the middle suggestion (derived, not stored).
+  const suggestedSizes = sizesForAspect(aspect);
+  const size =
+    suggestedSizes.find((s) => s.id === sizeId) ??
+    suggestedSizes.find((s) => s.id === DEFAULT_SIZE_ID) ??
+    suggestedSizes[Math.floor((suggestedSizes.length - 1) / 2)];
+  const effectiveSizeId = size.id;
+  const sizeLabel = orientedLabel(size, aspect);
+
+  const frame = findFrame(frameId)!;
+  const price = priceFor(effectiveSizeId, frameId);
+
+  // Stage width for fitting the preview.
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [stageWidth, setStageWidth] = useState(0);
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => setStageWidth(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [loading]);
 
   // ── Load gallery assets + addresses ───────────────────────
   const loadAddresses = useCallback(async () => {
@@ -151,7 +209,7 @@ function PrintConfigurator() {
   const handleQpay = async (assetStoragePath: string, addr: string) => {
     setPayment({ kind: "creating" });
     try {
-      const result = await createPrintIntent({ assetStoragePath, frameId, sizeId, addressId: addr });
+      const result = await createPrintIntent({ assetStoragePath, frameId, sizeId: effectiveSizeId, addressId: addr });
       setPayment({ kind: "awaiting", ...result });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Алдаа гарлаа.");
@@ -164,7 +222,7 @@ function PrintConfigurator() {
   const handleWallet = async (assetStoragePath: string, addr: string) => {
     setPayment({ kind: "creating" });
     try {
-      await payPrintWithWallet({ assetStoragePath, frameId, sizeId, addressId: addr });
+      await payPrintWithWallet({ assetStoragePath, frameId, sizeId: effectiveSizeId, addressId: addr });
       setPayment({ kind: "confirmed" });
       setTimeout(() => router.push("/orders"), 1000);
     } catch (err) {
@@ -189,14 +247,18 @@ function PrintConfigurator() {
     return handleQpay(selectedPath, addressId);
   };
 
-  const previewAspect = ratioToAspect(size.ratio);
-  const longEdge = Math.max(size.w_cm, size.h_cm);
-  const previewScale =
+  // Fit the framed print (frame + mat included) into the stage, then shrink by
+  // print size so a 10×15 reads smaller than a 40×60.
+  const paper = orientedDims(size, aspect);
+  const geo = frameGeometry(frame.look, paper);
+  const fitPxPerCm = Math.min(
+    (stageWidth || 280) / geo.outerW,
+    PREVIEW_MAX_HEIGHT_PX / geo.outerH,
+  );
+  const sizeScale =
     PREVIEW_SCALE_MIN +
-    (PREVIEW_SCALE_MAX - PREVIEW_SCALE_MIN) * (longEdge / PREVIEW_CATALOG_MAX_CM);
-  // Definite height (the portrait long edge) — aspect-ratio derives the width.
-  // A *max*-height alone collapses the box, since its only content is an absolute <Image fill>.
-  const previewHeight = `${(PREVIEW_BASE_REM * previewScale).toFixed(2)}rem`;
+    (1 - PREVIEW_SCALE_MIN) * Math.min(1, Math.max(paper.w, paper.h) / PREVIEW_CATALOG_MAX_CM);
+  const pxPerCm = fitPxPerCm * sizeScale;
   const insufficient = walletBalance !== null && walletBalance < price;
 
   if (loading) {
@@ -249,22 +311,25 @@ function PrintConfigurator() {
           <h1 className="text-2xl font-black tracking-tight md:text-3xl">{t("printTitle")}</h1>
         </div>
 
-        {/* ── Live preview ── */}
-        <div className="mb-8 flex justify-center rounded-2xl border border-border bg-muted/30 p-6">
-          <motion.div
-            layout
-            className={cn("overflow-hidden rounded-sm shadow-xl transition-all", frame.swatchClass)}
-            style={{ aspectRatio: String(previewAspect), height: previewHeight, maxWidth: "100%" }}
-          >
-            {/* white mat — omitted for "no frame" */}
-            <div className={cn("h-full w-full", frame.id !== "none" && "bg-white p-1.5")}>
-              <div className="relative h-full w-full overflow-hidden bg-background">
-                {selected?.url && (
-                  <Image src={selected.url} alt="preview" fill className="object-cover" sizes="320px" unoptimized />
-                )}
-              </div>
-            </div>
-          </motion.div>
+        {/* ── Live preview: the framed print on a wall ── */}
+        <div
+          className="mb-8 rounded-2xl border border-border px-4 py-5"
+          style={WALLPAPER_STYLE}
+        >
+          <div ref={stageRef} className="flex w-full items-center justify-center">
+            {stageWidth > 0 && (
+              <FramedPrint
+                frame={frame}
+                paper={paper}
+                pxPerCm={pxPerCm}
+                imageUrl={selected?.url}
+                className="transition-[width,height] duration-300"
+              />
+            )}
+          </div>
+          <p className="mt-3 text-center text-xs text-neutral-500">
+            {sizeLabel} · {lang === "mn" ? frame.name_mn : frame.name_en}
+          </p>
         </div>
 
         {/* ── 1. Image picker ── */}
@@ -306,7 +371,7 @@ function PrintConfigurator() {
                     : "border border-border hover:text-primary"
                 )}
               >
-                <span className="h-10 w-10 shrink-0 rounded-md ring-1 ring-foreground/10" style={{ background: f.swatchStyle }} />
+                <FrameCorner frame={f} imageUrl={selected?.url} size={56} />
                 <span className="line-clamp-2 min-h-[2.5em] text-center text-[11px] font-semibold leading-tight">
                   {lang === "mn" ? f.name_mn : f.name_en}
                 </span>
@@ -319,20 +384,24 @@ function PrintConfigurator() {
         </Section>
 
         {/* ── 3. Size ── */}
-        <Section step={3} title={t("printSize")}>
+        <Section
+          step={3}
+          title={t("printSize")}
+          hint={`${t("printSizeHint")} · ${aspectLabel(aspect)}`}
+        >
           <div className="flex flex-wrap gap-2">
-            {SIZES.map((s) => (
+            {suggestedSizes.map((s) => (
               <button
                 key={s.id}
                 onClick={() => setSizeId(s.id)}
                 className={cn(
                   "rounded-xl px-4 py-2 text-left transition-all",
-                  sizeId === s.id
+                  effectiveSizeId === s.id
                     ? "bg-primary/10 text-primary ring-2 ring-primary"
                     : "border border-border hover:text-primary"
                 )}
               >
-                <p className="text-sm font-bold">{s.label}</p>
+                <p className="text-sm font-bold">{orientedLabel(s, aspect)}</p>
                 <p className="text-xs text-muted-foreground">₮{s.base_mnt.toLocaleString()}</p>
               </button>
             ))}
@@ -395,7 +464,7 @@ function PrintConfigurator() {
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom))] md:px-6">
           <div>
             <p className="text-xs text-muted-foreground">
-              {size.label} · {lang === "mn" ? frame.name_mn : frame.name_en}
+              {sizeLabel} · {lang === "mn" ? frame.name_mn : frame.name_en}
             </p>
             <p className="text-xl font-black text-primary">₮{price.toLocaleString()}</p>
           </div>
@@ -439,7 +508,7 @@ function PrintConfigurator() {
               <Card className="mb-4">
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">{size.label} · {lang === "mn" ? frame.name_mn : frame.name_en}</span>
+                    <span className="text-muted-foreground">{sizeLabel} · {lang === "mn" ? frame.name_mn : frame.name_en}</span>
                   </div>
                   <div className="mt-2 flex items-center justify-between border-t border-border pt-2">
                     <span className="font-bold">{t("totalPrice")}</span>

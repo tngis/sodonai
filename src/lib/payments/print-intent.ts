@@ -44,6 +44,7 @@ async function prepPrintOrder({
   const frame = findFrame(input.frameId);
   const size = findSize(input.sizeId);
   if (!frame || !size) throw new Error("Жааз эсвэл хэмжээ буруу байна.");
+  if (frame.retired) throw new Error("Энэ жааз захиалгад боломжгүй болсон. Өөр жааз сонгоно уу.");
 
   // Recompute price server-side — never trust a client-supplied amount.
   const amountMnt = priceFor(input.sizeId, input.frameId);

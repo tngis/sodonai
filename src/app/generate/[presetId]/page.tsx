@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useMemo,
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
@@ -41,6 +42,19 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { QPayDeepLink } from "@/lib/qpay";
+import {
+  GROUP_LAYOUT_MAX_PEOPLE,
+  isGroupLayoutCategory,
+} from "@/lib/group-layout";
+import {
+  GroupArrangeStage,
+  PeopleSlotsPicker,
+  makePeople,
+  resizePeople,
+  resetPositions,
+  toGroupSubmission,
+  type EditorPerson,
+} from "@/components/generate/group-layout";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ALLOWED_TYPES = [
@@ -104,7 +118,7 @@ function ExampleThumb({ src, fallback }: { src: string; fallback: ReactNode }) {
   );
 }
 
-type Step = 1 | 2 | 3;
+type StepId = "upload" | "arrange" | "options" | "payment";
 
 type PaymentPhase =
   | { kind: "idle" }
@@ -132,8 +146,12 @@ export default function GeneratePage({
   const [preset, setPreset] = useState<Preset | null>(null);
   const [category, setCategory] = useState<Category | null>(null);
 
-  const [step, setStep] = useState<Step>(1);
+  const [stepIdx, setStepIdx] = useState(0);
   const [uploads, setUploads] = useState<File[]>([]);
+  // Group-photo flow (family presets): people count → one photo per person →
+  // drag each person into place. Each person's photo + position share one
+  // object keyed by a stable id, so dragging never swaps photos between people.
+  const [people, setPeople] = useState<EditorPerson[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const [selectedBg, setSelectedBg] = useState("");
   // "Show to others" — off by default (private). This is the ONLY place sharing
@@ -162,6 +180,11 @@ export default function GeneratePage({
       setCategory(result.category);
       setSelectedBg(result.preset.options?.backgroundPresets?.[0] ?? "");
       setRatio(result.preset.output_ratio);
+      const initialPeople = Math.min(
+        GROUP_LAYOUT_MAX_PEOPLE,
+        Math.max(1, result.preset.required_min ?? 1),
+      );
+      setPeople(makePeople(initialPeople));
       setCatalogLoading(false);
     });
   }, [presetId, router]);
@@ -169,8 +192,29 @@ export default function GeneratePage({
   // How many images this preset expects (min required + max cap).
   const minUploads = preset?.required_min ?? 1;
   const maxUploads = preset?.required_max ?? 9;
-  const finalFiles = uploads;
-  const canContinue = uploads.length >= minUploads;
+  const isGroup = isGroupLayoutCategory(category?.id);
+  const minPeople = Math.min(GROUP_LAYOUT_MAX_PEOPLE, Math.max(1, minUploads));
+  const finalFiles = useMemo(
+    () =>
+      isGroup
+        ? people.flatMap((p) => (p.file ? [p.file] : []))
+        : uploads,
+    [isGroup, people, uploads],
+  );
+  const canContinue = isGroup
+    ? people.length > 0 && people.every((p) => p.file)
+    : uploads.length >= minUploads;
+
+  const stepIds: StepId[] = isGroup
+    ? ["upload", "arrange", "options", "payment"]
+    : ["upload", "options", "payment"];
+  const stepId = stepIds[stepIdx] ?? "upload";
+  const goNext = () => setStepIdx((i) => Math.min(i + 1, stepIds.length - 1));
+
+  const updatePerson = (id: string, patch: Partial<EditorPerson>) =>
+    setPeople((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+    );
 
   // The preset's own output_ratio is always the first (leftmost) chip and the
   // default selection; the rest are common photo ratios the user can switch to.
@@ -192,7 +236,7 @@ export default function GeneratePage({
 
   // Measure the first upload's aspect ratio so "Original" previews at its real shape.
   useEffect(() => {
-    const file = uploads[0];
+    const file = finalFiles[0];
     if (!file) return;
     const url = URL.createObjectURL(file);
     const img = new window.Image();
@@ -208,16 +252,16 @@ export default function GeneratePage({
     return () => {
       URL.revokeObjectURL(url);
     };
-  }, [uploads]);
+  }, [finalFiles]);
 
   // Reset aspect when uploads are cleared (no file to measure).
-  const prevUploadsLen = useRef(uploads.length);
+  const prevUploadsLen = useRef(finalFiles.length);
   useEffect(() => {
-    if (prevUploadsLen.current > 0 && uploads.length === 0) {
+    if (prevUploadsLen.current > 0 && finalFiles.length === 0) {
       setOriginalAspect(null);
     }
-    prevUploadsLen.current = uploads.length;
-  }, [uploads.length]);
+    prevUploadsLen.current = finalFiles.length;
+  }, [finalFiles.length]);
 
   // Aspect used by the live preview frame: the chosen numeric ratio, else the
   // input image's aspect (for "Original"), else a square fallback.
@@ -270,6 +314,20 @@ export default function GeneratePage({
     [validateAndAddFiles],
   );
 
+  const pickPersonFile = useCallback(
+    async (personId: string, file: File) => {
+      const err = await validateFile(file);
+      if (err) {
+        toast.error(err);
+        return;
+      }
+      setPeople((prev) =>
+        prev.map((p) => (p.id === personId ? { ...p, file } : p)),
+      );
+    },
+    [validateFile],
+  );
+
   // Poll for payment confirmation once the invoice is created
   useEffect(() => {
     if (payment.kind !== "awaiting") return;
@@ -309,12 +367,12 @@ export default function GeneratePage({
 
   // Load the wallet balance once the user reaches the payment step.
   useEffect(() => {
-    if (step === 3 && walletBalance === null) {
+    if (stepId === "payment" && walletBalance === null) {
       getWalletBalance()
         .then(setWalletBalance)
         .catch(() => setWalletBalance(0));
     }
-  }, [step, walletBalance]);
+  }, [stepId, walletBalance]);
 
   const buildFormData = () => {
     const formData = new FormData();
@@ -333,7 +391,14 @@ export default function GeneratePage({
     formData.set("ratio", ratio);
     formData.set("background", selectedBg);
     formData.set("isPrivate", String(!share));
-    finalFiles.forEach((file, i) => formData.set(`file_${i}`, file));
+    if (isGroup) {
+      // Files and layout come from the same list: file_i ↔ layout upload i.
+      const { files, layout } = toGroupSubmission(people);
+      files.forEach((file, i) => formData.set(`file_${i}`, file));
+      formData.set("layout", JSON.stringify(layout));
+    } else {
+      finalFiles.forEach((file, i) => formData.set(`file_${i}`, file));
+    }
     return formData;
   };
 
@@ -391,7 +456,13 @@ export default function GeneratePage({
     return handleQpayPay();
   };
 
-  const stepLabels = [t("uploadStep"), t("optionsStep"), t("paymentStep")];
+  const stepLabelKey = {
+    upload: "uploadStep",
+    arrange: "arrangeStep",
+    options: "optionsStep",
+    payment: "paymentStep",
+  } as const;
+  const stepLabels = stepIds.map((id) => t(stepLabelKey[id]));
 
   if (catalogLoading || !preset || !category) {
     return (
@@ -420,7 +491,7 @@ export default function GeneratePage({
         {/* Back */}
         <button
           onClick={() =>
-            step > 1 ? setStep((s) => (s - 1) as Step) : router.back()
+            stepIdx > 0 ? setStepIdx((i) => i - 1) : router.back()
           }
           className="mb-6 flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
@@ -445,9 +516,9 @@ export default function GeneratePage({
         {/* Step indicators */}
         <div className="mb-8 flex items-center">
           {stepLabels.map((label, i) => {
-            const n = (i + 1) as Step;
-            const done = n < step;
-            const active = n === step;
+            const n = i + 1;
+            const done = i < stepIdx;
+            const active = i === stepIdx;
             return (
               <div key={i} className="flex items-center">
                 <div className="flex items-center gap-2">
@@ -490,7 +561,7 @@ export default function GeneratePage({
         </div>
 
         {/* ─── STEP 1: UPLOAD ─── */}
-        {step === 1 && (
+        {stepId === "upload" && (
           <div className="flex flex-col gap-6">
             <h2 className="text-xl font-bold">{t("uploadImages")}</h2>
 
@@ -508,7 +579,16 @@ export default function GeneratePage({
               </div>
             )}
 
-            {/* ── Single multi-file dropzone; thumbnails live inside it ── */}
+            {isGroup ? (
+              <PeopleSlotsPicker
+                minPeople={minPeople}
+                people={people}
+                onCountChange={(n) => setPeople((prev) => resizePeople(prev, n))}
+                onPick={pickPersonFile}
+                onRemove={(id) => updatePerson(id, { file: null })}
+              />
+            ) : (
+            /* ── Single multi-file dropzone; thumbnails live inside it ── */
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -614,6 +694,7 @@ export default function GeneratePage({
                 </div>
               )}
             </div>
+            )}
 
             {/* Example inputs */}
             <div>
@@ -634,7 +715,7 @@ export default function GeneratePage({
             </div>
 
             <Button
-              onClick={() => setStep(2)}
+              onClick={goNext}
               disabled={!canContinue}
               className="w-full rounded-full font-bold bg-primary text-primary-foreground"
               size="lg"
@@ -645,8 +726,29 @@ export default function GeneratePage({
           </div>
         )}
 
-        {/* ─── STEP 2: OPTIONS ─── */}
-        {step === 2 && (
+        {/* ─── GROUP: ARRANGE PEOPLE ─── */}
+        {stepId === "arrange" && (
+          <div className="flex flex-col gap-6">
+            <h2 className="text-xl font-bold">{t("arrangeTitle")}</h2>
+            <GroupArrangeStage
+              people={people}
+              onMove={(id, pos) => updatePerson(id, pos)}
+              onReset={() => setPeople(resetPositions)}
+              aspect={parseRatio(preset.output_ratio) ?? 4 / 3}
+            />
+            <Button
+              onClick={goNext}
+              className="w-full rounded-full font-bold bg-primary text-primary-foreground"
+              variant="shadow"
+              size="lg"
+            >
+              {t("continueBtn")} <ArrowRight size={16} className="ml-2" />
+            </Button>
+          </div>
+        )}
+
+        {/* ─── OPTIONS ─── */}
+        {stepId === "options" && (
           <div className="flex flex-col gap-6">
             <h2 className="text-xl font-bold">{t("optionsStep")}</h2>
 
@@ -761,7 +863,7 @@ export default function GeneratePage({
             </div>
 
             <Button
-              onClick={() => setStep(3)}
+              onClick={goNext}
               className="w-full rounded-full font-bold bg-primary text-primary-foreground"
               variant="shadow"
               size="lg"
@@ -772,7 +874,7 @@ export default function GeneratePage({
         )}
 
         {/* ─── STEP 3: PAYMENT ─── */}
-        {step === 3 && (
+        {stepId === "payment" && (
           <div className="flex flex-col gap-6">
             {/* ── Waiting for payment (QR shown) ─────────────────── */}
             {payment.kind === "awaiting" && (
