@@ -7,7 +7,7 @@ export interface PresetModelConfig {
   prompt: string;
   /** Which model to run for this preset. Configured at data-entry, not by the user. */
   model: string;
-  /** Seat/light names for group-layout prompts (group_seat / group_light). */
+  /** Seat name for group-layout prompts (group_seat). */
   groupScene: GroupScene | null;
 }
 
@@ -21,7 +21,7 @@ export async function getPresetModelConfig(presetId: string): Promise<PresetMode
   const { data } = await admin
     .from("presets")
     // "*" (not a column list) so this keeps working before migration 0030
-    // adds group_seat/group_light — a missing column would fail the query.
+    // adds group_seat — a missing column would fail the query.
     .select("*")
     .eq("id", presetId)
     .single();
@@ -32,7 +32,7 @@ export async function getPresetModelConfig(presetId: string): Promise<PresetMode
     // Columns absent (0030 not applied yet) → null → original sofa wording.
     groupScene:
       data && "group_seat" in data
-        ? { seat: data.group_seat ?? null, light: data.group_light ?? null }
+        ? { seat: data.group_seat ?? null }
         : null,
   };
 }

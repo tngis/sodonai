@@ -36,17 +36,16 @@ export type GroupLayout = {
 export const GROUP_BACK_ROW_MAX_Y = 0.5;
 
 /**
- * What the group-layout prompt calls the seat and the light, so the layout text
- * matches the preset's scene (presets.group_seat / presets.group_light).
- * - seat: noun phrase — "sofa", "painted wooden bench"; null = name no furniture.
- * - light: the shared light — "soft light from the crown"; "window" = original
- *   "from the same window" wording; null = unnamed.
+ * What the group-layout prompt calls the seat, so the layout text matches the
+ * preset's scene (presets.group_seat): a noun phrase — "sofa", "painted wooden
+ * bench", "picnic blanket"; null = name no furniture. Light is not named here:
+ * the scene (internal_prompt) alone describes it.
  */
-export type GroupScene = { seat: string | null; light: string | null };
+export type GroupScene = { seat: string | null };
 
 export const GROUP_SCENE_TEXT_MAX = 80;
 
-/** Trim a seat/light value; empty → null. Throws if too long (admin input). */
+/** Trim a seat value; empty → null. Throws if too long (admin input). */
 export function cleanGroupSceneText(v: string | null | undefined, label: string): string | null {
   const t = (v ?? "").trim();
   if (!t) return null;
