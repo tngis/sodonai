@@ -15,6 +15,7 @@ import { computeShareDiscount } from "@/lib/pricing";
 import { debitWallet } from "@/lib/wallet-server";
 import { runGeneration } from "@/app/actions/generation";
 import type { Database } from "@/lib/supabase/types";
+import { parseGroupLayout, type GroupLayout } from "@/lib/group-layout";
 
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
 type PaymentRow = Database["public"]["Tables"]["payments"]["Row"];
@@ -84,6 +85,7 @@ export async function createPaymentIntentCore({
   const amountMnt = pricing.paid;
 
   const files = collectFiles(formData);
+  const layout = parseGroupLayout(formData.get("layout"), files.length);
 
   // Create order (status=pending) with placeholder uploadPaths
   const orderRes = await supabase
@@ -93,7 +95,7 @@ export async function createPaymentIntentCore({
       preset_id: presetId,
       status: "pending" as const,
       amount_mnt: amountMnt,
-      options_snapshot: { ratio, background, isPrivate, pricing: { full: pricing.full, discount: pricing.discount, paid: pricing.paid }, uploadPaths: [] as string[] },
+      options_snapshot: { ratio, background, isPrivate, layout, pricing: { full: pricing.full, discount: pricing.discount, paid: pricing.paid }, uploadPaths: [] as string[] },
     })
     .select()
     .single();
@@ -118,7 +120,7 @@ export async function createPaymentIntentCore({
   await admin
     .from("orders")
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    .update({ options_snapshot: { ratio, background, isPrivate, pricing, uploadPaths } } as any)
+    .update({ options_snapshot: { ratio, background, isPrivate, layout, pricing, uploadPaths } } as any)
     .eq("id", order.id);
 
   // Create QPay invoice (mock or real depending on QPAY_MOCK env var)
@@ -174,10 +176,11 @@ export async function payWithWalletCore({
   const amountMnt = pricing.paid;
 
   const files = collectFiles(formData);
+  const layout = parseGroupLayout(formData.get("layout"), files.length);
 
   // Resolve model/prompt up-front so a misconfigured preset fails before we
   // touch the wallet.
-  const { prompt: internalPrompt, model } = await getPresetModelConfig(presetId);
+  const { prompt: internalPrompt, model, groupScene } = await getPresetModelConfig(presetId);
 
   // Create order (status=pending) with placeholder uploadPaths.
   const orderRes = await supabase
@@ -187,7 +190,7 @@ export async function payWithWalletCore({
       preset_id: presetId,
       status: "pending" as const,
       amount_mnt: amountMnt,
-      options_snapshot: { ratio, background, isPrivate, pricing: { full: pricing.full, discount: pricing.discount, paid: pricing.paid }, uploadPaths: [] as string[] },
+      options_snapshot: { ratio, background, isPrivate, layout, pricing: { full: pricing.full, discount: pricing.discount, paid: pricing.paid }, uploadPaths: [] as string[] },
     })
     .select()
     .single();
@@ -212,7 +215,7 @@ export async function payWithWalletCore({
   await admin
     .from("orders")
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    .update({ options_snapshot: { ratio, background, isPrivate, pricing, uploadPaths } } as any)
+    .update({ options_snapshot: { ratio, background, isPrivate, layout, pricing, uploadPaths } } as any)
     .eq("id", order.id);
 
   // Debit the wallet atomically (idempotent on `spend:{orderId}`). If the
@@ -270,7 +273,8 @@ export async function payWithWalletCore({
       uploadPaths,
       internalPrompt,
       model,
-      options: { ratio, background, isPrivate },
+      groupScene,
+      options: { ratio, background, isPrivate, layout },
     })
   );
 
@@ -328,6 +332,7 @@ interface PendingSnapshot {
   isPrivate: boolean;
   pricing?: { full: number; discount: number; paid: number };
   uploadPaths: string[];
+  layout?: GroupLayout | null;
 }
 
 export interface ResumeWalletResult {
@@ -450,7 +455,7 @@ export async function payPendingWithWalletCore({
     .single();
   if (!gen) throw new Error("Боловсруулалт эхлүүлэхэд алдаа гарлаа.");
 
-  const { prompt: internalPrompt, model } = await getPresetModelConfig(order.preset_id);
+  const { prompt: internalPrompt, model, groupScene } = await getPresetModelConfig(order.preset_id);
 
   after(() =>
     runGeneration({
@@ -460,10 +465,12 @@ export async function payPendingWithWalletCore({
       uploadPaths: snapshot.uploadPaths ?? [],
       internalPrompt,
       model,
+      groupScene,
       options: {
         ratio: snapshot.ratio,
         background: snapshot.background,
         isPrivate: snapshot.isPrivate,
+        layout: snapshot.layout ?? null,
       },
     }),
   );

@@ -89,12 +89,17 @@ function ratioToSize(ratio?: string): "1024x1024" | "1536x1024" | "1024x1536" | 
   return w > h ? "1536x1024" : "1024x1536";
 }
 
-async function openaiImageAdapter(input: AIGenerateInput): Promise<AIGenerateOutput> {
+// `modelOverride` pins a specific OpenAI model for a preset; without it the
+// env default (OPENAI_IMAGE_MODEL) is used.
+async function openaiImageAdapter(
+  input: AIGenerateInput,
+  modelOverride?: string,
+): Promise<AIGenerateOutput> {
   const apiKey = process.env.OPENAI_API_KEY;
   // No key configured yet → behave like the mock so local dev still works.
   if (!apiKey) return mockAdapter();
 
-  const model = process.env.OPENAI_IMAGE_MODEL || "gpt-image-2";
+  const model = modelOverride || process.env.OPENAI_IMAGE_MODEL || "gpt-image-2";
   const count = Math.max(1, Number(process.env.OPENAI_IMAGE_COUNT || "1"));
   const quality = process.env.OPENAI_IMAGE_QUALITY || "medium"; // low | medium | high | auto
   // input_fidelity preserves the uploaded face/details, but only gpt-image-1
@@ -175,7 +180,11 @@ async function openaiImageAdapter(input: AIGenerateInput): Promise<AIGenerateOut
 // Anything not listed here falls back to the generic gateway above, so a single
 // backend keeps working with zero changes.
 const ADAPTERS: Record<string, AIAdapter> = {
-  "chatgpt-2-image": openaiImageAdapter,
+  // Env-configured default OpenAI image model.
+  "chatgpt-2-image": (input) => openaiImageAdapter(input),
+  // Presets pinned to a specific OpenAI model (ai_model = the OpenAI model id).
+  "gpt-image-2.6-sunburst": (input) =>
+    openaiImageAdapter(input, "gpt-image-2.6-sunburst"),
 };
 
 // Routes a generation request to the adapter for its preset's model.

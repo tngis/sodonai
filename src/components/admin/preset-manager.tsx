@@ -16,6 +16,7 @@ import {
   type PresetInput,
 } from "@/app/actions/admin";
 import type { Database, Json, SuggestionKind } from "@/lib/supabase/types";
+import { isGroupLayoutCategory } from "@/lib/group-layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -60,7 +61,15 @@ const OUTPUT_RATIO_OPTIONS = [
   "16:9",
   "9:16",
 ];
-const AI_MODEL_OPTIONS = ["face-preserve-v1", "restore-v1", "colorize-v1"];
+// chatgpt-2-image / gpt-image-2.6-sunburst are the OpenAI adapters in
+// src/lib/ai/generate.ts (ADAPTERS); anything else goes to the AI_API_URL gateway.
+const AI_MODEL_OPTIONS = [
+  "face-preserve-v1",
+  "restore-v1",
+  "colorize-v1",
+  "chatgpt-2-image",
+  "gpt-image-2.6-sunburst",
+];
 const EXAMPLE_TYPE_LABELS: Record<string, string> = {
   single: "Ганц зураг",
   before_after: "Өмнө / дараа (гулсуур)",
@@ -107,6 +116,8 @@ interface PresetForm {
   imageRequirements: string[];
   internal_prompt: string;
   ai_model: string;
+  group_seat: string;
+  group_light: string;
   example_output: string;
   example_before: string;
   example_type: string;
@@ -152,6 +163,8 @@ function rowToForm(p: PresetRow): PresetForm {
     imageRequirements,
     internal_prompt: p.internal_prompt,
     ai_model: p.ai_model ?? "",
+    group_seat: p.group_seat ?? "",
+    group_light: p.group_light ?? "",
     example_output: p.example_output,
     example_before: p.example_before ?? "",
     example_type: p.example_type ?? "single",
@@ -182,6 +195,8 @@ function emptyForm(categories: CategoryLite[]): PresetForm {
     imageRequirements: [],
     internal_prompt: "",
     ai_model: AI_MODEL_OPTIONS[0],
+    group_seat: "",
+    group_light: "",
     example_output: "",
     example_before: "",
     example_type: "single",
@@ -228,6 +243,8 @@ function buildInput(f: PresetForm): PresetInput {
     warnings_mn: f.warnings,
     internal_prompt: f.internal_prompt,
     ai_model: f.ai_model.trim() || null,
+    group_seat: f.group_seat.trim() || null,
+    group_light: f.group_light.trim() || null,
     example_output: f.example_output,
     example_before:
       f.example_type === "before_after" ? f.example_before || null : null,
@@ -629,6 +646,31 @@ export function PresetManager({
                 onChange={(v) => patch({ internal_prompt: v })}
                 rows={3}
               />
+              {isGroupLayoutCategory(editing.category_id) && (
+                <div className="flex flex-col gap-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <TextField
+                      label="Суудал (англиар)"
+                      value={editing.group_seat}
+                      onChange={(v) => patch({ group_seat: v })}
+                      placeholder="sofa, wooden bench, picnic blanket"
+                      mono
+                    />
+                    <TextField
+                      label="Гэрэл (англиар)"
+                      value={editing.group_light}
+                      onChange={(v) => patch({ group_light: v })}
+                      placeholder="soft light from the crown"
+                      mono
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Хүмүүсийн байрлалын prompt-д орно: &quot;seated on the same {"{суудал}"}&quot;, &quot;Light
+                    everyone with the same {"{гэрэл}"}&quot;. Суудал хоосон бол тавилга нэрлэхгүй. Гэрэл =
+                    &quot;window&quot; бол &quot;from the same window&quot;. Prompt-ын scene-тэй таарч байх ёстой.
+                  </p>
+                </div>
+              )}
               <ChipListField
                 label="Анхааруулга (MN)"
                 hint="Анхааруулга бичээд Enter эсвэл 'Нэмэх' дарна."
