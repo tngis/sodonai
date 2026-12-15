@@ -192,7 +192,7 @@ function emptyForm(categories: CategoryLite[]): PresetForm {
     benefits: [],
     imageRequirements: [],
     internal_prompt: "",
-    ai_model: AI_MODEL_OPTIONS[0],
+    ai_model: "gpt-image-2.6-sunburst",
     group_seat: "",
     example_output: "",
     example_before: "",
