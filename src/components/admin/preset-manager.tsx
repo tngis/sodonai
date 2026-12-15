@@ -17,6 +17,13 @@ import {
 } from "@/app/actions/admin";
 import type { Database, Json, SuggestionKind } from "@/lib/supabase/types";
 import { isGroupLayoutCategory } from "@/lib/group-layout";
+import {
+  parseGroupWardrobe,
+  WARDROBE_MODE_LABELS,
+  WARDROBE_MODES,
+  type GroupWardrobe,
+  type WardrobeMode,
+} from "@/lib/group-wardrobe";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -70,6 +77,11 @@ const AI_MODEL_OPTIONS = [
   "chatgpt-2-image",
   "gpt-image-2.6-sunburst",
 ];
+// "none" = no configuration (NULL): the prompt's adaptive fallback.
+const WARDROBE_MODE_OPTIONS: Record<string, string> = {
+  none: "Тохиргоогүй (тохирохгүй хувцсыг солино)",
+  ...WARDROBE_MODE_LABELS,
+};
 const EXAMPLE_TYPE_LABELS: Record<string, string> = {
   single: "Ганц зураг",
   before_after: "Өмнө / дараа (гулсуур)",
@@ -117,6 +129,13 @@ interface PresetForm {
   internal_prompt: string;
   ai_model: string;
   group_seat: string;
+  /** False until migration 0035 adds presets.group_wardrobe: never sent then. */
+  hasWardrobeColumn: boolean;
+  wardrobe_mode: WardrobeMode | "none";
+  wardrobe_dressCode: string;
+  wardrobe_direction: string;
+  wardrobe_palette: string[];
+  wardrobe_exclude: string[];
   example_output: string;
   example_before: string;
   example_type: string;
@@ -163,6 +182,7 @@ function rowToForm(p: PresetRow): PresetForm {
     internal_prompt: p.internal_prompt,
     ai_model: p.ai_model ?? "",
     group_seat: p.group_seat ?? "",
+    ...wardrobeToForm(p),
     example_output: p.example_output,
     example_before: p.example_before ?? "",
     example_type: p.example_type ?? "single",
@@ -175,7 +195,33 @@ function rowToForm(p: PresetRow): PresetForm {
   };
 }
 
-function emptyForm(categories: CategoryLite[]): PresetForm {
+function wardrobeToForm(p: PresetRow) {
+  // A stored value the validator rejects shows as "no configuration".
+  const w = parseGroupWardrobe("group_wardrobe" in p ? p.group_wardrobe : null).wardrobe;
+  return {
+    hasWardrobeColumn: "group_wardrobe" in p,
+    wardrobe_mode: w?.mode ?? ("none" as const),
+    wardrobe_dressCode: w?.dressCode ?? "",
+    wardrobe_direction: w?.direction ?? "",
+    wardrobe_palette: w?.palette ?? [],
+    wardrobe_exclude: w?.exclude ?? [],
+  };
+}
+
+// The form's wardrobe fields as the stored configuration. Preserve mode keeps
+// the (hidden) styling fields, so switching modes loses nothing.
+function formToWardrobe(f: PresetForm): GroupWardrobe | null {
+  if (f.wardrobe_mode === "none") return null;
+  return {
+    mode: f.wardrobe_mode,
+    dressCode: f.wardrobe_dressCode,
+    direction: f.wardrobe_direction,
+    palette: f.wardrobe_palette,
+    exclude: f.wardrobe_exclude,
+  };
+}
+
+function emptyForm(categories: CategoryLite[], hasWardrobeColumn: boolean): PresetForm {
   return {
     id: "",
     category_id: categories[0]?.id ?? "",
@@ -194,6 +240,12 @@ function emptyForm(categories: CategoryLite[]): PresetForm {
     internal_prompt: "",
     ai_model: "gpt-image-2.6-sunburst",
     group_seat: "",
+    hasWardrobeColumn,
+    wardrobe_mode: "none",
+    wardrobe_dressCode: "",
+    wardrobe_direction: "",
+    wardrobe_palette: [],
+    wardrobe_exclude: [],
     example_output: "",
     example_before: "",
     example_type: "single",
@@ -241,6 +293,7 @@ function buildInput(f: PresetForm): PresetInput {
     internal_prompt: f.internal_prompt,
     ai_model: f.ai_model.trim() || null,
     group_seat: f.group_seat.trim() || null,
+    ...(f.hasWardrobeColumn ? { group_wardrobe: formToWardrobe(f) } : {}),
     example_output: f.example_output,
     example_before:
       f.example_type === "before_after" ? f.example_before || null : null,
@@ -344,7 +397,8 @@ export function PresetManager({
     );
 
   const startNew = () => {
-    const form = emptyForm(categories);
+    // The column exists once any loaded row carries it (select "*").
+    const form = emptyForm(categories, presets.some((p) => "group_wardrobe" in p));
     // Default the category to the active filter when one is selected.
     const cat = filter !== "all" ? filter : form.category_id;
     // New presets get an auto-generated id derived from the chosen category.
@@ -657,6 +711,9 @@ export function PresetManager({
                     нэрлэхгүй. Дотоод prompt-ын scene-тэй таарч байх ёстой; гэрлийг зөвхөн дотоод prompt-д
                     бичнэ.
                   </p>
+                  {editing.hasWardrobeColumn && (
+                    <WardrobeFields editing={editing} patch={patch} />
+                  )}
                 </div>
               )}
               <ChipListField
@@ -886,5 +943,78 @@ function PresetRowItem({
         </CardContent>
       </Card>
     </Reorder.Item>
+  );
+}
+
+// Group-layout wardrobe policy (presets.group_wardrobe). English text: it goes
+// into the generation prompt as written.
+function WardrobeFields({
+  editing,
+  patch,
+}: {
+  editing: PresetForm;
+  patch: (p: Partial<PresetForm>) => void;
+}) {
+  const preserve = editing.wardrobe_mode === "preserve";
+  const configured = editing.wardrobe_mode !== "none";
+  return (
+    <div className="mt-2 flex flex-col gap-3 rounded-xl border border-border p-3">
+      <div className="flex flex-col gap-1.5">
+        <Label className="text-sm font-semibold">Хувцаслалт</Label>
+        <Select
+          items={WARDROBE_MODE_OPTIONS}
+          value={editing.wardrobe_mode}
+          onValueChange={(v) => {
+            if (v === "none" || WARDROBE_MODES.includes(v as WardrobeMode)) {
+              patch({ wardrobe_mode: v as PresetForm["wardrobe_mode"] });
+            }
+          }}
+        >
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(WARDROBE_MODE_OPTIONS).map(([value, label]) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">
+          {preserve
+            ? "Хүн бүр өөрийн зураг дээрх хувцастайгаа гарна. Доорх талбарууд хадгалагдсан хэвээр үлдэнэ, prompt-д орохгүй."
+            : "Prompt-д англиар яг бичсэнээрээ орно."}
+        </p>
+      </div>
+      {configured && !preserve && (
+        <>
+          <TextField
+            label="Хувцаслалтын хэв маяг (англиар)"
+            value={editing.wardrobe_dressCode}
+            onChange={(v) => patch({ wardrobe_dressCode: v })}
+            placeholder="Refined semi-formal clothing for a white studio family portrait."
+          />
+          <TextareaField
+            label="Хувцаслалтын дэлгэрэнгүй заавар (англиар)"
+            value={editing.wardrobe_direction}
+            onChange={(v) => patch({ wardrobe_direction: v })}
+            rows={4}
+          />
+          <ChipListField
+            label="Өнгөний зохицол"
+            value={editing.wardrobe_palette}
+            onChange={(v) => patch({ wardrobe_palette: v })}
+            placeholder="ivory, deep navy…"
+          />
+          <ChipListField
+            label="Хасах хувцас, хэрэглэл"
+            value={editing.wardrobe_exclude}
+            onChange={(v) => patch({ wardrobe_exclude: v })}
+            placeholder="baseball caps, backpacks…"
+          />
+        </>
+      )}
+    </div>
   );
 }

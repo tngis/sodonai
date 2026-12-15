@@ -97,6 +97,8 @@ export interface Database {
           internal_prompt: string;
           ai_model: string | null;
           group_seat: string | null;
+          /** Group-layout wardrobe policy (0035); validate with normalizeGroupWardrobe. */
+          group_wardrobe: Json | null;
           example_output: string;
           example_before: string | null;
           example_type: string;
@@ -125,6 +127,7 @@ export interface Database {
           internal_prompt: string;
           ai_model?: string | null;
           group_seat?: string | null;
+          group_wardrobe?: Json | null;
           example_output: string;
           example_before?: string | null;
           example_type?: string;

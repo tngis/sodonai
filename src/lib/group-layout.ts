@@ -4,6 +4,8 @@
 // The provider attachments + prompt are built server-side in
 // group-layout-prompt.ts.
 
+import type { GroupWardrobe } from "@/lib/group-wardrobe";
+
 export const GROUP_LAYOUT_MAX_PEOPLE = 5;
 
 /** Categories whose presets use the people-count + drag-to-place flow. */
@@ -36,12 +38,15 @@ export type GroupLayout = {
 export const GROUP_BACK_ROW_MAX_Y = 0.5;
 
 /**
- * What the group-layout prompt calls the seat, so the layout text matches the
- * preset's scene (presets.group_seat): a noun phrase — "sofa", "painted wooden
- * bench", "picnic blanket"; null = name no furniture. Light is not named here:
- * the scene (internal_prompt) alone describes it.
+ * The preset's group settings for the layout prompt:
+ * - seat (presets.group_seat): what the prompt calls the seat, so the layout
+ *   text matches the scene — "sofa", "painted wooden bench", "picnic blanket";
+ *   null = name no furniture. Light is not named here: the scene
+ *   (internal_prompt) alone describes it.
+ * - wardrobe (presets.group_wardrobe): how people are dressed; absent/null =
+ *   the adaptive fallback (DEFAULT_WARDROBE).
  */
-export type GroupScene = { seat: string | null };
+export type GroupScene = { seat: string | null; wardrobe?: GroupWardrobe | null };
 
 export const GROUP_SCENE_TEXT_MAX = 80;
 
