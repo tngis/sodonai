@@ -15,7 +15,7 @@ import { refundForGeneration, rechargeForRetry } from "@/lib/wallet-server";
 import { assertCapability } from "@/lib/auth-admin";
 import { callAI } from "@/lib/ai/generate";
 import type { GroupLayout, GroupScene } from "@/lib/group-layout";
-import { buildGroupGeneration } from "@/lib/group-layout-prompt";
+import { buildGroupGeneration, groupPromptVersion } from "@/lib/group-layout-prompt";
 import type { Database } from "@/lib/supabase/types";
 
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
@@ -103,7 +103,7 @@ export async function runGeneration({
         })
       : { imageUrls: signedUrls, prompt: internalPrompt };
 
-    log("generation.ai_call");
+    log("generation.ai_call", options.layout ? { promptVersion: groupPromptVersion() } : undefined);
     const { imageUrls } = await callAI({
       model,
       imageUrls: aiInput.imageUrls,
