@@ -147,7 +147,8 @@ export function buildGroupGeneration({
 }
 
 // Who sits and who stands is defined ONLY here (from the layout); the preset's
-// scene text supplies environment, light and camera, never poses.
+// scene text supplies environment, light and camera, never poses. Clothing
+// follows the scene: a reference outfit is kept only when it fits.
 function composePrompt(
   people: Attached[],
   scenePrompt: string,
@@ -290,6 +291,26 @@ function composePrompt(
     solo
       ? "Use the reference for facial structure, apparent age, hairstyle, and complexion. Preserve the person's skin tone and natural skin texture."
       : `Use each person's own reference for facial structure, apparent age, hairstyle, and complexion. Preserve individual skin tones and natural skin texture. Light ${pair ? "both people" : "everyone"} with the same light described in the scene, but do not give ${pair ? "them" : "everyone"} the same skin tone; they should simply look like they were photographed together under the same light.`,
+  );
+
+  // Clothing. References are everyday photos (selfies, crops, home or gym
+  // clothes): an outfit is kept only when it already fits the scene, otherwise
+  // the person is dressed for it — never at the cost of identity.
+  paragraphs.push(
+    [
+      "Clothing must suit the scene's setting, season, and formality.",
+      solo
+        ? "Keep the person's own outfit from the reference only if it already suits the scene; otherwise (for example sleepwear, sportswear, a uniform, swimwear, or clothes for the wrong season) replace it with a natural, age-appropriate outfit that fits the scene. If the reference shows little or none of the clothing, dress the person for the scene."
+        : "Keep each person's own outfit from their reference only if it already suits the scene; otherwise (for example sleepwear, sportswear, a uniform, swimwear, or clothes for the wrong season) replace it with a natural, age-appropriate outfit that fits the scene. If a reference shows little or none of a person's clothing, dress them for the scene.",
+      solo
+        ? ""
+        : pair
+          ? "Coordinate both outfits so they look good together, but do not dress them identically."
+          : "Coordinate everyone's outfits so the group looks harmonious, but do not dress everyone identically.",
+      `Changing clothes must not change ${solo ? "the person's" : pair ? "either person's" : "anyone's"} face, hairstyle, eyeglasses, apparent age, or build; do not add ${solo ? "a hat or accessories that hide the face" : "hats or accessories that hide faces"} or hair.`,
+    ]
+      .filter(Boolean)
+      .join(" "),
   );
 
   // Proportions.
