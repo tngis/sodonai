@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { r2, EXAMPLES_BUCKET, publicUrl } from "@/lib/r2/client";
 import { assertCapability } from "@/lib/auth-admin";
 import { cleanGroupSceneText } from "@/lib/group-layout";
+import { normalizeGroupWardrobe, type GroupWardrobe } from "@/lib/group-wardrobe";
 import {
   applyPrintFulfillment,
   type PrintFulfillmentInput,
@@ -50,6 +51,12 @@ export interface PresetInput {
   ai_model: string | null;
   /** Group-layout presets: the seat named in the layout prompt. */
   group_seat: string | null;
+  /**
+   * Group-layout presets: wardrobe policy (null = adaptive fallback). Left out
+   * entirely while migration 0035 isn't applied, so the column is never written
+   * before it exists — and an absent key leaves the stored value as it is.
+   */
+  group_wardrobe?: GroupWardrobe | null;
   example_output: string;
   example_before: string | null;
   example_type: string;
@@ -61,8 +68,11 @@ export interface PresetInput {
   is_active: boolean;
 }
 
-function withCleanGroupScene<T extends Pick<PresetInput, "group_seat">>(input: T): T {
-  return { ...input, group_seat: cleanGroupSceneText(input.group_seat, "Суудал") };
+function withCleanGroupScene<T extends Pick<PresetInput, "group_seat" | "group_wardrobe">>(input: T): T {
+  const out = { ...input, group_seat: cleanGroupSceneText(input.group_seat, "Суудал") };
+  // Validated and normalized here: the server never trusts the form's JSON.
+  if ("group_wardrobe" in input) out.group_wardrobe = normalizeGroupWardrobe(input.group_wardrobe);
+  return out;
 }
 
 function revalidateAdmin() {

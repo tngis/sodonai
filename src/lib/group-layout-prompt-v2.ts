@@ -1,4 +1,5 @@
-// v2 group-layout prompt (docs/family-presets-fix.md). One section per
+// v2 group-layout prompt (docs/family-presets-fix.md), kept for
+// GROUP_PROMPT_VERSION=v2 — prompt work goes into v3. One section per
 // responsibility: the references decide WHO, the layout decides WHERE, the
 // preset's internal_prompt decides the camera, environment and light, and the
 // builder adds wardrobe, framing and photographic realism.
