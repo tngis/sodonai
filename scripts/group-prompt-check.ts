@@ -2,7 +2,7 @@
 // The repo has no test runner; run with tsx:
 //
 //   NODE_OPTIONS=--conditions=react-server npx -y tsx --tsconfig tsconfig.json \
-//     scripts/group-prompt-check.ts                       # semantic checks (v3)
+//     scripts/group-prompt-check.ts                       # semantic checks (v4)
 //   … scripts/group-prompt-check.ts --preview presets.json [fam-013 …]
 //
 // presets.json: an array of preset rows (id, internal_prompt, group_seat,
@@ -21,7 +21,7 @@ const STANDING = 0.25;
 function build(people: GroupLayout["people"], scene?: GroupScene | null, scenePrompt = "SCENE TEXT.") {
   return buildGroupGeneration(
     { layout: { people }, uploadUrls: urls(Math.max(0, ...people.map((p) => p.upload + 1))), scenePrompt, groupScene: scene },
-    "v3",
+    "v4",
   );
 }
 
@@ -83,7 +83,7 @@ const fiveMixed = [
   check("attachments follow layout order", JSON.stringify(r.imageUrls) === JSON.stringify([2, 0, 1].map((i) => urls(3)[i])));
   has("visual order keeps numbering", r.prompt, "- Left: Image 2.", "- Right: Image 1.", "- Image 3 stands behind the gap between Image 2 and Image 1.");
   throws("empty layout", () => build([]), /Хамгийн багадаа/);
-  throws("missing upload", () => buildGroupGeneration({ layout: { people: [person("a", 3, 0.5, SEATED)] }, uploadUrls: urls(2), scenePrompt: "", groupScene: null }, "v3"), /олдсонгүй/);
+  throws("missing upload", () => buildGroupGeneration({ layout: { people: [person("a", 3, 0.5, SEATED)] }, uploadUrls: urls(2), scenePrompt: "", groupScene: null }, "v4"), /олдсонгүй/);
   throws("invalid upload index", () => build([person("a", -1, 0.5, SEATED)]), /индекс/);
   throws("duplicate person id", () => build([person("a", 0, 0.3, SEATED), person("a", 1, 0.6, SEATED)]), /давхардсан/);
   throws("invalid coordinates", () => build([person("a", 0, Number.NaN, SEATED)]), /координат/);
@@ -181,8 +181,8 @@ const fiveMixed = [
   const mixed = build(fiveMixed, bench(studio)).prompt;
   has("mixed rows", mixed,
     "upright posture and realistic body depth",
-    "natural upright torso length",
-    "without shortening or disconnecting their anatomy",
+    "full natural torso length",
+    "without shortening or flattening the underlying standing bodies",
     "head heights and shoulder lines to vary naturally",
     "move the camera farther back rather than compressing bodies",
     "comfortable headroom above the tallest standing subject",
@@ -201,13 +201,13 @@ const fiveMixed = [
   lacks("no builder lens", p.replace(scene, ""), /\d+\s?mm/);
   has("empty scene fallback", build(fiveMixed, bench(studio), "  ").prompt, "Use a level camera and a natural portrait perspective.");
   lacks("no example identities", p, /grandfather|grandmother|year-old|entirely original/i);
-  has("section order", p.replace(/\n/g, " "), /Reference identity:.*Subject placement:.*Wardrobe and styling:.*Pose and expression:.*Anatomy and physical proportions:.*Camera, environment and lighting:.*Camera framing:.*Photographic realism:/);
+  has("section order", p.replace(/\n/g, " "), /Reference identity:.*Subject placement:.*Anatomical scale and body proportions:.*Wardrobe and styling:.*Pose and expression:.*Camera, environment and lighting:.*Camera framing:.*Photographic realism:/);
 }
 
 // Dispatcher
 {
   const saved = process.env.GROUP_PROMPT_VERSION;
-  const cases: [string | undefined, string][] = [[undefined, "v3"], [" V2 ", "v2"], ["v1", "v1"], ["v9", "v3"]];
+  const cases: [string | undefined, string][] = [[undefined, "v4"], ["v3", "v3"], [" V2 ", "v2"], ["v1", "v1"], ["v9", "v4"]];
   for (const [env, want] of cases) {
     if (env === undefined) delete process.env.GROUP_PROMPT_VERSION;
     else process.env.GROUP_PROMPT_VERSION = env;
@@ -218,6 +218,53 @@ const fiveMixed = [
   const layout = { people: fiveMixed };
   const v2 = buildGroupGeneration({ layout, uploadUrls: urls(5), scenePrompt: "S.", groupScene: bench(studio) }, "v2").prompt;
   lacks("v2 ignores wardrobe config", v2, "soft ivory");
+}
+
+// Head-to-body proportion (docs/family-presets-fix-v3.md §14)
+{
+  const sectionOf = (prompt: string, title: string) => {
+    const m = prompt.match(new RegExp(`(^|\\n\\n)${title}:\\n([\\s\\S]*?)(?=\\n\\n[A-Z][^\\n]*:\\n|$)`));
+    return m ? m[2] : "";
+  };
+  const mixed = build(fiveMixed, bench(studio)).prompt;
+  const id = sectionOf(mixed, "Reference identity");
+  has("14.1 identity/scale", id,
+    "Preserve recognizable facial geometry",
+    "Preserve internal facial geometry and recognizable facial shape independently of the overall physical scale of the head.",
+    "not absolute head size or facial prominence",
+    "crop, magnification, selfie perspective, and head-to-frame occupancy");
+  check("14.1 source perspective said once", (mixed.match(/perspective distortion|selfie perspective/g) ?? []).length === 1);
+  const an = sectionOf(mixed, "Anatomical scale and body proportions");
+  has("14.2 body-relative head", an, "neck, collarbones, shoulder structure, ribcage, chest, and torso", "without an oversized-head or undersized-torso appearance", "Preserve individual facial shape and recognizable body build");
+  has("14.3 mixed rows", mixed, "full natural torso length", "Apply natural physical occlusion", "perspective scaling to each subject's entire body", "head, shoulders, and torso at the same physical scale");
+  lacks("14.3 no head-only reduction", mixed, /smaller (head|face)/i, /reduce (the |every |all )?(head|face)/i);
+  const seated = build([person("a", 0, 0.3, SEATED), person("b", 1, 0.7, SEATED)], bench(studio)).prompt;
+  has("14.4 all seated keeps scale", seated, "Scale each head naturally", "one consistent camera projection");
+  lacks("14.4 all seated", seated, /standing/i, "entire body");
+  const standing = build([person("a", 0, 0.3, STANDING), person("b", 1, 0.7, STANDING)], bench(studio)).prompt;
+  has("14.5 all standing keeps scale", standing, "Scale each head naturally");
+  lacks("14.5 all standing", standing, /seated/i);
+  has("14.6 children", mixed, "naturally different proportions of children");
+  lacks("14.9 prohibited", mixed, /\d+\s?%/, /heads? tall/i, /head widths?/i, /same (head )?size/i, /wider shoulders/i, /slim(mer)? (the )?(face|cheeks)/i, /narrow(er)? (the )?face/i, /Image \d+'s head (size|smaller)/i);
+  const solo = build([person("a", 0, 0.5, SEATED)], bench(studio)).prompt;
+  has("solo scale", solo, "Scale the head naturally in relation to the person's own neck", "Use the reference to establish identity");
+  lacks("solo scale", solo, "references", "each head", "across individuals");
+
+  // 14.7/14.8: everything outside identity/anatomy/realism is v3's, verbatim —
+  // framing, wardrobe, placement, pose, scene — across layouts and modes.
+  const layouts = [fiveMixed, [person("a", 0, 0.5, SEATED)], [person("a", 0, 0.3, STANDING), person("b", 1, 0.7, STANDING)], [person("a", 0, 0.3, SEATED), person("b", 1, 0.7, SEATED), person("c", 2, 0.5, STANDING)]];
+  const scenes: GroupScene[] = [bench(studio), bench(null), { seat: null, wardrobe: { ...studio, mode: "preserve" } }, bench({ mode: "adaptive" })];
+  for (const [li, people] of layouts.entries()) for (const [si, sc] of scenes.entries()) {
+    const input = { layout: { people }, uploadUrls: urls(people.length), scenePrompt: "SCENE.", groupScene: sc };
+    const v3 = buildGroupGeneration(input, "v3"), v4 = buildGroupGeneration(input, "v4");
+    check(`attachments unchanged ${li}/${si}`, JSON.stringify(v3.imageUrls) === JSON.stringify(v4.imageUrls));
+    for (const t of ["Subject placement", "Wardrobe and styling", "Wardrobe", "Pose and expression", "Camera, environment and lighting", "Camera framing"]) {
+      check(`v3 = v4 "${t}" ${li}/${si}`, sectionOf(v3.prompt, t) === sectionOf(v4.prompt, t));
+    }
+    check(`v3 = v4 task ${li}/${si}`, v3.prompt.split("\n\n")[0] === v4.prompt.split("\n\n")[0]);
+  }
+  const fam13 = sectionOf(mixed, "Wardrobe and styling");
+  has("14.7 fam-013-style wardrobe intact", fam13, "Replace the original clothing of every reference person.", "Dress code: Refined semi-formal", "soft ivory, deep navy, and pale gray", "Exclude baseball caps");
 }
 
 // ─── Previews ────────────────────────────────────────────────
