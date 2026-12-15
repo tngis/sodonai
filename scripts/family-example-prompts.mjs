@@ -4,7 +4,7 @@
 // front, 1–3 people standing behind) in the preset's scene.
 //
 // It mirrors the structure of the production group-layout prompt
-// (src/lib/group-layout-prompt.ts): same row/seat wording, same relations,
+// v1 (src/lib/group-layout-prompt-v1.ts): same row/seat wording, same relations,
 // same "framing after the scene's camera sentence" — but each "Image N" is
 // replaced by a written description of a person. The preset's internal_prompt
 // is used unchanged as the scene.
@@ -211,7 +211,7 @@ const DEEL_PRESETS = new Set(["fam-006", "fam-009", "fam-010", "fam-011", "fam-0
 // ------------------------------------------------------------
 
 const NUMBER_WORDS = { 3: "three", 4: "four", 5: "five" };
-// Same names as group-layout-prompt.ts uses for these standing positions.
+// Same names as group-layout-prompt-v1.ts uses for these standing positions.
 const BACK_SPOTS = { 1: ["Back center"], 2: ["Back left", "Back right"], 3: ["Back left", "Back center", "Back right"] };
 
 function describe(role, age, clothing) {

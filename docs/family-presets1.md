@@ -255,7 +255,7 @@ const FAMILY_DEFAULTS = {
 | Lighting | Late afternoon backlight |
 | Color Palette | Pink, Lavender, Green, White |
 | Mood | Fresh, Romantic, Dreamy |
-| Seat | Rustic Wooden Bench |
+| Seat | Weathered Wooden Bench |
 
 ### Preset Data
 
@@ -266,9 +266,9 @@ const FAMILY_DEFAULTS = {
   "name_en": "Wildflower Valley",
   "description_mn": "Өнгө өнгийн зэрлэг цэцэгс дэлгэрсэн ногоон хөндийд авахуулсан мэт гэр бүлийн зураг.",
   "description_en": "A dreamy outdoor family portrait surrounded by colorful wildflowers and rolling green hills.",
-  "group_seat": "rustic wooden bench",
+  "group_seat": "weathered wooden bench",
   "sort_order": 5,
-  "internal_prompt": "Photograph the scene straight on with a level camera and a natural 65mm portrait perspective. Set the portrait in a wide summer valley filled with delicate wildflowers in soft pink, white, yellow, and lavender tones. Use a simple weathered wooden bench that blends naturally into the landscape. Place the densest flowers toward the sides and lower foreground, leaving the central portrait area visually open. Include gently rolling green hills and distant blue mountains softened by atmospheric haze. Use warm late-afternoon sunlight from behind and to camera right with soft open-sky illumination across the faces. Create delicate highlights along hair and shoulders without excessive lens flare. Keep the flowers softly layered, the colors realistic, and the overall atmosphere fresh and romantic."
+  "internal_prompt": "Photograph the portrait straight on with a level camera and a natural 65mm portrait perspective, maintaining realistic facial proportions and gentle background compression. Set the scene in a spacious summer valley surrounded by gently rolling green hills and distant blue mountains softened by subtle atmospheric haze. Fill the meadow with delicate wildflowers in soft pink, ivory white, butter yellow, and pale lavender. Place a simple, weathered wooden bench with understated natural wood grain in the meadow. Let it feel naturally settled into the landscape rather than staged as a decorative prop. Concentrate the densest wildflowers along the outer edges and lower foreground, creating soft layers of depth while keeping the central portrait area open and visually uncluttered. Keep foreground flowers below the main portrait area so they do not obscure faces or bodies. Use warm late-afternoon sunlight coming from behind and slightly to camera right. Balance it with soft, broad open-sky illumination across the faces, preserving natural skin tones, clear eyes, and gentle facial shadows. Create subtle golden rim light along hair and shoulders with controlled highlights, without harsh glare or distracting lens flare. Keep the subjects clearly defined against a gently softened background. Use sufficient depth of field for every face to remain sharp while allowing the flowers, hills, and distant mountains to soften progressively with distance. Render natural greens, delicate pastel flowers, warm sunlight, and realistic skin colors with restrained contrast and smooth highlight transitions. The atmosphere is fresh, peaceful, sunlit, and softly romantic, with the understated elegance of professional outdoor family photography."
 }
 ```
 
