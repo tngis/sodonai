@@ -1,4 +1,5 @@
-// v3 group-layout prompt (docs/family-presets-fix-v2.md), the default.
+// v3 group-layout prompt (docs/family-presets-fix-v2.md), kept for
+// GROUP_PROMPT_VERSION=v3 — prompt work goes into v4.
 // Each source has one job: the references decide WHO a person is, the layout
 // decides WHERE they are and whether they sit or stand, the preset's
 // internal_prompt decides camera, environment and light, group_seat names the
