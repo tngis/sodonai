@@ -15,7 +15,7 @@ import { refundForGeneration, rechargeForRetry } from "@/lib/wallet-server";
 import { assertCapability } from "@/lib/auth-admin";
 import { callAI } from "@/lib/ai/generate";
 import type { GroupLayout, GroupScene } from "@/lib/group-layout";
-import { buildGroupGeneration, groupPromptVersion } from "@/lib/group-layout-prompt";
+import { buildGroupGeneration, groupPromptVersion, promptOutputRatio } from "@/lib/group-layout-prompt";
 import type { Database } from "@/lib/supabase/types";
 
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
@@ -100,10 +100,24 @@ export async function runGeneration({
           uploadUrls: signedUrls,
           scenePrompt: internalPrompt,
           groupScene,
+          // The order's ratio — the same value the provider size comes from.
+          outputRatio: options.ratio,
         })
       : { imageUrls: signedUrls, prompt: internalPrompt };
 
-    log("generation.ai_call", options.layout ? { promptVersion: groupPromptVersion() } : undefined);
+    // Safe metadata only: no URLs, prompt text or customer data.
+    log(
+      "generation.ai_call",
+      options.layout
+        ? {
+            promptVersion: groupPromptVersion(),
+            people: aiInput.imageUrls.length,
+            promptChars: aiInput.prompt.length,
+            ratio: promptOutputRatio(options.ratio),
+            wardrobe: groupScene?.wardrobe?.mode ?? "default",
+          }
+        : undefined,
+    );
     const { imageUrls } = await callAI({
       model,
       imageUrls: aiInput.imageUrls,

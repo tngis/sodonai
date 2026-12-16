@@ -1,3 +1,8 @@
+// SUPERSEDED by scripts/generate-family-presets-v5.mjs (docs/family-presets-v5.md),
+// which now owns example_output_prompt together with the other v5 preset
+// fields. Kept for reference only — running it with a write option would
+// overwrite the v5 example prompts with the older format.
+//
 // Build example_output_prompt for every family (cat-family) preset: a
 // reference-free prompt that generates the preset's catalog example image —
 // an original Mongolian multigenerational family (grandparents seated in
