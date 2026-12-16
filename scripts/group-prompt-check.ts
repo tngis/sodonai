@@ -207,7 +207,7 @@ const fiveMixed = [
 // Dispatcher
 {
   const saved = process.env.GROUP_PROMPT_VERSION;
-  const cases: [string | undefined, string][] = [[undefined, "v4"], ["v3", "v3"], [" V2 ", "v2"], ["v1", "v1"], ["v9", "v4"]];
+  const cases: [string | undefined, string][] = [[undefined, "v5"], ["v4", "v4"], ["v3", "v3"], [" V2 ", "v2"], ["v1", "v1"], ["v9", "v5"]];
   for (const [env, want] of cases) {
     if (env === undefined) delete process.env.GROUP_PROMPT_VERSION;
     else process.env.GROUP_PROMPT_VERSION = env;
